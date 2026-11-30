@@ -1,3 +1,4 @@
+import { mergeTests } from '@playwright/test';
 import { ApiClient } from '../api/ApiClient';
 import { ignoreNotFound } from '../api/http';
 import type { Expense, User } from '../api/types';
@@ -5,6 +6,7 @@ import { buildExpense } from '../data/builders';
 import { Db } from '../db/Db';
 import { requireEnv, requirePort } from '../utils/requireEnv';
 import { test as accountsTest, authFile } from './accounts';
+import { test as httpLogTest } from './httpLog';
 
 export interface Cleanup {
     /** Registers an undo step; steps run after the test in reverse order. */
@@ -23,7 +25,7 @@ interface WorkerFixtures {
     db: Db;
 }
 
-export const test = accountsTest.extend<ApiFixtures, WorkerFixtures>({
+export const test = mergeTests(accountsTest, httpLogTest).extend<ApiFixtures, WorkerFixtures>({
     // one connection pool per worker, closed when the worker ends
     db: [
         async ({}, use) => {
@@ -44,18 +46,18 @@ export const test = accountsTest.extend<ApiFixtures, WorkerFixtures>({
     // from playwright.config.ts, and the worker's storageState unless the context sets its own.
 
     // signed in through the session the setup project saved for this worker's account
-    api: async ({ playwright, account }, use) => {
+    api: async ({ playwright, account, httpLog }, use) => {
         const request = await playwright.request.newContext({ storageState: authFile(account) });
-        await use(new ApiClient(request));
+        await use(new ApiClient(request, httpLog));
         await request.dispose();
     },
 
     // no session: auth tests, and acting as a second user
-    anonApi: async ({ playwright }, use) => {
+    anonApi: async ({ playwright, httpLog }, use) => {
         const request = await playwright.request.newContext({
             storageState: { cookies: [], origins: [] },
         });
-        await use(new ApiClient(request));
+        await use(new ApiClient(request, httpLog));
         await request.dispose();
     },
 

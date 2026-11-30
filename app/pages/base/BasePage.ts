@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page, type Response } from '@playwright/test';
-
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+import type { HttpMethod } from '../../../api/http';
 
 /**
  * Helpers any page object can use. It holds no locators and no page-specific steps: what a page

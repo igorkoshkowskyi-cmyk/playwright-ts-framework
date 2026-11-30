@@ -1,6 +1,6 @@
-import { test as base } from '@playwright/test';
 import { App } from '../app/App';
 import type { Device } from '../app/PageFactory';
+import { test as httpLogTest } from './httpLog';
 
 export interface DeviceOptions {
     device: Device;
@@ -11,7 +11,7 @@ interface AppFixtures {
     apiCalls: readonly string[];
 }
 
-export const test = base.extend<AppFixtures & DeviceOptions>({
+export const test = httpLogTest.extend<AppFixtures & DeviceOptions>({
     // set per e2e project in playwright.config.ts
     device: ['web', { option: true }],
 
