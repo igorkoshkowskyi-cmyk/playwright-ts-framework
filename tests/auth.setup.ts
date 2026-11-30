@@ -1,4 +1,5 @@
 import { expect, test as setup } from '@playwright/test';
+import * as allure from 'allure-js-commons';
 import { ApiClient } from '../api/ApiClient';
 import { ACCOUNTS, authFile } from '../fixtures/accounts';
 
@@ -6,7 +7,21 @@ import { ACCOUNTS, authFile } from '../fixtures/accounts';
 // Find-or-create every account from data/accounts.json, sign in, save the session file.
 // One cookie file serves both the browser context and the API request context.
 // Request contexts take baseURL from the config, so paths below are relative.
+
+/**
+ * Every CI shard prepares its own sessions, so the setup test runs once per shard. The shard
+ * number keeps those runs apart in the Allure report, which reads the same test twice as a retry.
+ */
+async function nameShardInReport() {
+    const { shard } = setup.info().config;
+    if (shard) {
+        await allure.parameter('Shard', `${shard.current}/${shard.total}`);
+    }
+}
+
 setup('Register test accounts and save their sessions', async ({ playwright, baseURL }) => {
+    await nameShardInReport();
+
     const probe = await playwright.request.newContext();
     const health = await probe.get('/health').catch(() => undefined);
     await probe.dispose();
