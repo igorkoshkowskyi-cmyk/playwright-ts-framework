@@ -11,7 +11,7 @@ test.describe('Responsive layout', () => {
 
     test(
         'Web shows the form and the account area, expenses as a table',
-        { tag: ['@web', '@expenses'] },
+        { tag: ['@Web', '@expenses'] },
         async ({ app, currentUser }) => {
             await signedInAs(currentUser);
 
@@ -36,7 +36,7 @@ test.describe('Responsive layout', () => {
 
     test(
         'Tablet opens the form with New expense, expenses as a table',
-        { tag: ['@tablet', '@expenses'] },
+        { tag: ['@Tablet', '@expenses'] },
         async ({ app, currentUser }) => {
             await signedInAs(currentUser);
 
@@ -65,7 +65,7 @@ test.describe('Responsive layout', () => {
 
     test(
         'Mobile shows expenses as cards and the account area in the menu',
-        { tag: ['@mobile', '@expenses'] },
+        { tag: ['@Mobile', '@expenses'] },
         async ({ app, account, currentUser }) => {
             await signedInAs(currentUser);
 

@@ -106,9 +106,9 @@ export default defineConfig([
                 'error',
                 {
                     allowedTags: [
-                        '@web',
-                        '@tablet',
-                        '@mobile',
+                        '@Web',
+                        '@Tablet',
+                        '@Mobile',
                         '@login',
                         '@registration',
                         '@expenses',

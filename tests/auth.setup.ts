@@ -2,7 +2,7 @@ import { expect, test as setup } from '@playwright/test';
 import { ApiClient } from '../api/ApiClient';
 import { ACCOUNTS, authFile } from '../fixtures/accounts';
 
-// Runs before the api and e2e projects (dependencies in playwright.config.ts).
+// Runs before the API and E2E projects (dependencies in playwright.config.ts).
 // Find-or-create every account from data/accounts.json, sign in, save the session file.
 // One cookie file serves both the browser context and the API request context.
 // Request contexts take baseURL from the config, so paths below are relative.

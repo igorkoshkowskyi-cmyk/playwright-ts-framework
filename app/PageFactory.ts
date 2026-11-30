@@ -7,14 +7,14 @@ import { mobilePages } from './pages/mobile';
 import { tabletPages } from './pages/tablet';
 import { webPages } from './pages/web';
 
-export const DEVICES = ['web', 'tablet', 'mobile'] as const;
+export const DEVICES = ['Web', 'Tablet', 'Mobile'] as const;
 export type Device = (typeof DEVICES)[number];
 
 // a Record over the union: a device without its page set is a compile error
 const PAGE_SETS: Record<Device, PageSet> = {
-    web: webPages,
-    tablet: tabletPages,
-    mobile: mobilePages,
+    Web: webPages,
+    Tablet: tabletPages,
+    Mobile: mobilePages,
 };
 
 /** Builds the page objects of one screen type; callers only see the page interfaces. */

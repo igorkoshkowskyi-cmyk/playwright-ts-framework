@@ -30,7 +30,7 @@ Docker Compose locally and service containers in CI start that image next to a f
 | Generic base class                         | [`api/BaseApiService.ts`](api/BaseApiService.ts)                                                                                    | create, read, update and delete for any REST resource from `BaseApiService<TInput, TEntity>`                       |
 | Dependency injection with fixtures         | [`fixtures/`](fixtures/)                                                                                                            | a test declares what it needs (`api`, `db`, `account`, `expense`), Playwright builds, shares and tears it down     |
 | Isolation per worker, auth by storageState | [`fixtures/accounts.ts`](fixtures/accounts.ts), [`tests/auth.setup.ts`](tests/auth.setup.ts), [`accounts.json`](data/accounts.json) | one account and one saved session per worker slot, for the browser and the API, so parallel tests never share data |
-| Project dependencies                       | [`playwright.config.ts`](playwright.config.ts)                                                                                      | `setup` registers the accounts before `api` and the three `e2e-*` projects start                                   |
+| Project dependencies                       | [`playwright.config.ts`](playwright.config.ts)                                                                                      | `Setup` registers the accounts before `API` and the three `E2E-*` projects start                                   |
 | Database checks                            | [`db/Db.ts`](db/Db.ts), [`db/tables/`](db/tables/)                                                                                  | API and E2E specs read what was really stored, not only what the API said                                          |
 | Test data builders                         | [`data/builders.ts`](data/builders.ts)                                                                                              | valid, unique data by default; a test overrides only what it is about                                              |
 | Data-driven tests                          | [`data/cases/`](data/cases/)                                                                                                        | a table of cases, one test per row, so the report names the exact case that failed                                 |
@@ -145,7 +145,7 @@ utils/           requireEnv for the environment settings, money formatting
 
 ### Accounts and sessions
 
-The `setup` project runs first (`dependencies: ['setup']` in the config). It find-or-creates every
+The `Setup` project runs first (`dependencies: ['Setup']` in the config). It find-or-creates every
 account from `data/accounts.json`, signs in through the API, checks the session works and saves it
 to `playwright/.auth/<email>.json`. The session is a cookie, so the same file serves the browser
 context and the API request context.
@@ -170,9 +170,9 @@ Every e2e test runs on three screen types, one project each:
 
 | Project      | Device profile | Engine   | Page set            |
 | ------------ | -------------- | -------- | ------------------- |
-| `e2e-web`    | Desktop Chrome | Chromium | `app/pages/web/`    |
-| `e2e-tablet` | iPad (gen 7)   | WebKit   | `app/pages/tablet/` |
-| `e2e-mobile` | Pixel 7        | Chromium | `app/pages/mobile/` |
+| `E2E-Web`    | Desktop Chrome | Chromium | `app/pages/web/`    |
+| `E2E-Tablet` | iPad (gen 7)   | WebKit   | `app/pages/tablet/` |
+| `E2E-Mobile` | Pixel 7        | Chromium | `app/pages/mobile/` |
 
 The pages are built from two parts:
 
@@ -208,7 +208,7 @@ await expect(app.expensesPage.item(form.title)).toBeVisible(); // a row or a car
 `PageFactory` maps devices with a `Record<Device, PageSet>`, and `PageSet` requires all three pages,
 so a new screen type without a complete page set fails to compile.
 
-Screen-specific checks are tagged `@web`, `@tablet` or `@mobile`. Each project filters out the
+Screen-specific checks are tagged `@Web`, `@Tablet` or `@Mobile`. Each project filters out the
 other two tags with `grepInvert`, so they run only where they apply and never show up as skipped.
 
 ### Tags
@@ -227,7 +227,7 @@ lint instead of silently dropping a test out of a filtered run. The rule reads o
 literals. The table of protected endpoints is the one place where the tag comes from data: each
 row keeps it in a field typed as `'@expenses' | '@login'`, TypeScript checks it there, and the
 loop that applies it switches the rule off for that one line.
-`setup` is a dependency, so it runs with any filter.
+`Setup` is a dependency, so it runs with any filter.
 
 ### API layer
 
@@ -358,8 +358,8 @@ responses with `page.route`, so nothing there reaches the database:
 3. **report**: merges the shard blob reports into one HTML report and builds Allure with history.
    It runs after failed tests too, but not when the tests never started. In the Allure report
    every Playwright project is an environment (`allurerc.mjs`): the list can be switched between
-   `api`, `e2e-web`, `e2e-tablet` and `e2e-mobile`, and the page of a test compares its result on
-   the three screens. A separate block names what the run was made with: the app address and
+   `API`, `Web`, `Tablet` and `Mobile`, and the page of a test compares its result on the three
+   screens. A separate block names what the run was made with: the app address and
    image, Node.js, Playwright and the Chromium and WebKit builds
    ([`utils/reportEnvironment.ts`](utils/reportEnvironment.ts)).
 4. **pages**: on `main`, publishes the Allure report to GitHub Pages, also when tests failed.

@@ -13,7 +13,7 @@ interface AppFixtures {
 
 export const test = httpLogTest.extend<AppFixtures & DeviceOptions>({
     // set per e2e project in playwright.config.ts
-    device: ['web', { option: true }],
+    device: ['Web', { option: true }],
 
     app: async ({ page, device }, use) => {
         await use(new App(page, device));
