@@ -18,7 +18,7 @@
         "test:tablet": "playwright test --project=E2E-Tablet",
         "test:mobile": "playwright test --project=E2E-Mobile",
         "report": "playwright show-report",
-        "allure": "allure generate allure-results && allure open",
+        "allure": "allure generate allure-results --clean && allure open",
         "perf:smoke": "k6 run -e PROFILE=smoke perf/auth.ts",
         "perf:load": "k6 run -e PROFILE=load perf/auth.ts",
         "typecheck": "tsc --noEmit && tsc --noEmit -p perf",

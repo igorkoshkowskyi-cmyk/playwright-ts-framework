@@ -359,7 +359,9 @@ responses with `page.route`, so nothing there reaches the database:
 3. **report**: merges the shard blob reports into one HTML report and builds Allure with history.
    A quality gate (`allurerc.mjs`) fails this job when fewer tests ran than a full run has: a
    wrong grep, a skipped project or a lost shard would otherwise pass unnoticed, because every
-   test that did run is green. The report shows the rule in its Quality Gates tab.
+   test that did run is green. The report shows the rule in its Quality Gates tab. Its Graphs
+   page has only the charts this suite fills with data: status and duration by run, the speedup
+   from parallel workers, stability by test group.
    It runs after failed tests too, but not when the tests never started. In the Allure report
    every Playwright project is an environment (`allurerc.mjs`): the list can be switched between
    `API`, `Web`, `Tablet` and `Mobile`, and the page of a test compares its result on the three
