@@ -1,6 +1,6 @@
 import { expenseListSchema, expenseSchema, userSchema } from '../../api/schemas';
 import { buildExpense, buildUser } from '../../data/builders';
-import { expect, test } from '../../fixtures';
+import { expect, signedInAs, test } from '../../fixtures';
 
 // Contract checks: each response has exactly the shape of its JSON Schema in api/schemas/, with
 // no missing, extra or mistyped field. Error responses are held to the error schema as well: every
@@ -29,7 +29,9 @@ test.describe('API contract', () => {
         }
     );
 
-    test('GET /api/me responds with a user', { tag: '@login' }, async ({ api }) => {
+    test('GET /api/me responds with a user', { tag: '@login' }, async ({ api, currentUser }) => {
+        await signedInAs(currentUser);
+
         const user = await api.auth.currentUser();
 
         expect(user).toMatchSchema(userSchema);
@@ -38,7 +40,9 @@ test.describe('API contract', () => {
     test(
         'POST /api/expenses responds with an expense',
         { tag: '@expenses' },
-        async ({ api, cleanup }) => {
+        async ({ api, cleanup, currentUser }) => {
+            await signedInAs(currentUser);
+
             const created = await api.expenses.create(buildExpense());
             cleanup.add(() => api.expenses.delete(created.id));
 
@@ -49,7 +53,9 @@ test.describe('API contract', () => {
     test(
         'GET /api/expenses/:id responds with an expense',
         { tag: '@expenses' },
-        async ({ api, expense }) => {
+        async ({ api, expense, currentUser }) => {
+            await signedInAs(currentUser);
+
             const found = await api.expenses.getById(expense.id);
 
             expect(found).toMatchSchema(expenseSchema);
@@ -59,7 +65,9 @@ test.describe('API contract', () => {
     test(
         'PUT /api/expenses/:id responds with an expense',
         { tag: '@expenses' },
-        async ({ api, expense }) => {
+        async ({ api, expense, currentUser }) => {
+            await signedInAs(currentUser);
+
             const updated = await api.expenses.update(expense.id, buildExpense());
 
             expect(updated).toMatchSchema(expenseSchema);
@@ -69,7 +77,9 @@ test.describe('API contract', () => {
     test(
         'GET /api/expenses responds with the items and their total',
         { tag: '@expenses' },
-        async ({ api, expense }) => {
+        async ({ api, expense, currentUser }) => {
+            await signedInAs(currentUser);
+
             const list = await api.expenses.list();
 
             // the list is not empty, so the schema of its items is checked too

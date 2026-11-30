@@ -2,7 +2,7 @@ import { buildUser } from '../../data/builders';
 import { PROTECTED_CALLS } from '../../data/cases/protectedCalls';
 import { INVALID_REGISTRATIONS, VALID_REGISTRATIONS } from '../../data/cases/registration';
 import { EMPTY_CREDENTIALS, WRONG_CREDENTIALS } from '../../data/cases/signIn';
-import { expect, test } from '../../fixtures';
+import { expect, signedInAs, test } from '../../fixtures';
 
 test.describe('Auth API: registration', { tag: '@registration' }, () => {
     test('Registering creates a user and stores only a password hash', async ({
@@ -12,7 +12,7 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
     }) => {
         const input = buildUser();
 
-        const user = await test.step('Register a new user', async () => {
+        const user = await test.step(`Register a new user ${input.email}`, async () => {
             const created = await anonApi.auth.register(input);
             cleanup.add(() => db.users.deleteByEmail(input.email));
             return created;
@@ -87,12 +87,22 @@ test.describe('Auth API: session required', () => {
     for (const { endpoint, tag, call } of PROTECTED_CALLS) {
         // the rule reads only string literals; the ProtectedCallTag type checks this tag instead
         // eslint-disable-next-line playwright/valid-test-tags
-        test(`${endpoint} requires a session`, { tag }, async ({ anonApi, api, expense }) => {
-            await expect(call(anonApi, expense)).toFailWithApiError(401, 'unauthorized');
+        test(
+            `${endpoint} requires a session`,
+            { tag },
+            async ({ anonApi, api, expense, currentUser }) => {
+                await signedInAs(currentUser);
 
-            // a rejected call must not have changed or deleted anything on the way
-            const stored = await api.expenses.getById(expense.id);
-            expect(stored).toEqual(expense);
-        });
+                await test.step('The call without a session is rejected with 401', async () => {
+                    await expect(call(anonApi, expense)).toFailWithApiError(401, 'unauthorized');
+                });
+
+                // a rejected call must not have changed or deleted anything on the way
+                await test.step('The expense stays as it was', async () => {
+                    const stored = await api.expenses.getById(expense.id);
+                    expect(stored).toEqual(expense);
+                });
+            }
+        );
     }
 });

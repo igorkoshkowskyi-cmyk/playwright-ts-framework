@@ -1,6 +1,6 @@
 import { buildExpense, buildUser } from '../../data/builders';
 import { EXPENSE_BY_ID_CALLS } from '../../data/cases/protectedCalls';
-import { expect, test } from '../../fixtures';
+import { expect, signedInAs, test } from '../../fixtures';
 
 test.describe('Expenses API', { tag: '@expenses' }, () => {
     test('Creating an expense stores it for the current user', async ({
@@ -9,13 +9,16 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
         currentUser,
         cleanup,
     }) => {
+        await signedInAs(currentUser);
+
         const input = buildExpense();
 
-        const created = await test.step('Create an expense', async () => {
-            const expense = await api.expenses.create(input);
-            cleanup.add(() => api.expenses.delete(expense.id));
-            return expense;
-        });
+        const created =
+            await test.step(`Create "${input.title}" for ${input.amountCents} cents`, async () => {
+                const expense = await api.expenses.create(input);
+                cleanup.add(() => api.expenses.delete(expense.id));
+                return expense;
+            });
 
         await test.step('The response has the input, an id and a creation time', () => {
             expect(created).toEqual({
@@ -38,17 +41,27 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
         });
     });
 
-    test('Getting an expense by id returns it', async ({ api, expense }) => {
+    test('Getting an expense by id returns it', async ({ api, expense, currentUser }) => {
+        await signedInAs(currentUser);
+
         const found = await api.expenses.getById(expense.id);
 
         expect(found).toEqual(expense);
     });
 
-    test('Updating an expense replaces the stored values', async ({ api, db, expense }) => {
+    test('Updating an expense replaces the stored values', async ({
+        api,
+        db,
+        expense,
+        currentUser,
+    }) => {
+        await signedInAs(currentUser);
+
         const changes = buildExpense({ title: `${expense.title}-upd`, amountCents: 999 });
 
-        const updated = await test.step('Update the expense', () =>
-            api.expenses.update(expense.id, changes));
+        const updated =
+            await test.step(`Update the expense to "${changes.title}" for ${changes.amountCents} cents`, () =>
+                api.expenses.update(expense.id, changes));
 
         await test.step('The response has the new values', () => {
             expect(updated).toEqual({ ...changes, id: expense.id, createdAt: expense.createdAt });
@@ -63,8 +76,10 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
         });
     });
 
-    test('Deleting an expense removes it', async ({ api, db, expense }) => {
-        await test.step('Delete the expense', () => api.expenses.delete(expense.id));
+    test('Deleting an expense removes it', async ({ api, db, expense, currentUser }) => {
+        await signedInAs(currentUser);
+
+        await test.step(`Delete "${expense.title}"`, () => api.expenses.delete(expense.id));
 
         await test.step('The API no longer returns the expense', async () => {
             await expect(api.expenses.getById(expense.id)).toFailWithApiError(404, 'not_found');
@@ -76,7 +91,12 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
         });
     });
 
-    test('Creating an expense with a non-positive amount is rejected', async ({ api }) => {
+    test('Creating an expense with a non-positive amount is rejected', async ({
+        api,
+        currentUser,
+    }) => {
+        await signedInAs(currentUser);
+
         await expect(api.expenses.create(buildExpense({ amountCents: 0 }))).toFailWithApiError(
             400,
             'validation',
@@ -93,9 +113,13 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
             db,
             cleanup,
             expense,
+            currentUser,
         }) => {
-            await test.step('Sign up as another user', async () => {
-                const stranger = buildUser();
+            await signedInAs(currentUser);
+
+            const stranger = buildUser();
+
+            await test.step(`Sign up as another user ${stranger.email}`, async () => {
                 // register signs anonApi in as the stranger
                 await anonApi.auth.register(stranger);
                 cleanup.add(() => db.users.deleteByEmail(stranger.email));

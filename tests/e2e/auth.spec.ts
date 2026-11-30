@@ -11,7 +11,7 @@ test.describe('Sign in', { tag: '@login' }, () => {
     });
 
     test('Signing in opens the expenses page for the user', async ({ app, account, page }) => {
-        await test.step('Sign in with valid credentials', async () => {
+        await test.step(`Sign in as ${account.email}`, async () => {
             const response = await app.loginPage.signIn(account.email, account.password);
             expect(response.status()).toBe(200);
         });
@@ -22,7 +22,7 @@ test.describe('Sign in', { tag: '@login' }, () => {
 
         await test.step('Open the account menu', () => app.expensesPage.openAccountMenu());
 
-        await test.step('The account area shows the user name', async () => {
+        await test.step(`The account area shows "${account.name}"`, async () => {
             await expect(app.expensesPage.userName).toHaveText(account.name);
         });
     });
@@ -36,7 +36,7 @@ test.describe('Sign in', { tag: '@login' }, () => {
         }) => {
             const { email, password } = credentials(account);
 
-            const response = await test.step(`Sign in with ${name}`, () =>
+            const response = await test.step(`Sign in with ${name} (${email})`, () =>
                 app.loginPage.signIn(email, password));
 
             await test.step('The server responds with 401', () => {
@@ -92,7 +92,7 @@ test.describe('Registration', { tag: '@registration' }, () => {
     }) => {
         const user = buildUser();
 
-        await test.step('Register through the form', async () => {
+        await test.step(`Register ${user.email} through the form`, async () => {
             const response = await app.registerPage.register(user);
             cleanup.add(() => db.users.deleteByEmail(user.email));
             expect(response.status()).toBe(201);
@@ -104,7 +104,7 @@ test.describe('Registration', { tag: '@registration' }, () => {
 
         await test.step('Open the account menu', () => app.expensesPage.openAccountMenu());
 
-        await test.step('The account area shows the new user name', async () => {
+        await test.step(`The account area shows "${user.name}"`, async () => {
             await expect(app.expensesPage.userName).toHaveText(user.name);
         });
 

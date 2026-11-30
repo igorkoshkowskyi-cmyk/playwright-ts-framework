@@ -1,4 +1,4 @@
-import { expect, test } from '../../fixtures';
+import { expect, signedInAs, test } from '../../fixtures';
 
 // Tests tagged with a device run only in that device's project (grepInvert in the config).
 // Tests without a device tag run on every device through the same page object methods.
@@ -12,7 +12,9 @@ test.describe('Responsive layout', () => {
     test(
         'Web shows the form and the account area, expenses as a table',
         { tag: ['@web', '@expenses'] },
-        async ({ app }) => {
+        async ({ app, currentUser }) => {
+            await signedInAs(currentUser);
+
             const expenses = app.expensesPage;
 
             await test.step('The form is on screen without a toggle', async () => {
@@ -35,7 +37,9 @@ test.describe('Responsive layout', () => {
     test(
         'Tablet opens the form with New expense, expenses as a table',
         { tag: ['@tablet', '@expenses'] },
-        async ({ app }) => {
+        async ({ app, currentUser }) => {
+            await signedInAs(currentUser);
+
             const expenses = app.expensesPage;
 
             await test.step('The form is hidden at first', async () => {
@@ -62,7 +66,9 @@ test.describe('Responsive layout', () => {
     test(
         'Mobile shows expenses as cards and the account area in the menu',
         { tag: ['@mobile', '@expenses'] },
-        async ({ app, account }) => {
+        async ({ app, account, currentUser }) => {
+            await signedInAs(currentUser);
+
             const expenses = app.expensesPage;
 
             await test.step('Expenses are cards', async () => {
@@ -76,7 +82,7 @@ test.describe('Responsive layout', () => {
 
             await test.step('Open the account menu', () => expenses.openAccountMenu());
 
-            await test.step('The menu shows the user name', async () => {
+            await test.step(`The menu shows "${account.name}"`, async () => {
                 await expect(expenses.userName).toHaveText(account.name);
             });
         }
@@ -85,7 +91,9 @@ test.describe('Responsive layout', () => {
     test(
         'Signing out returns to the sign-in page on any layout',
         { tag: '@login' },
-        async ({ app, page }) => {
+        async ({ app, page, currentUser }) => {
+            await signedInAs(currentUser);
+
             await app.expensesPage.signOut();
 
             await expect(page).toHaveURL(/\/login$/);

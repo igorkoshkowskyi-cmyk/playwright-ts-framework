@@ -1,6 +1,6 @@
 import type { Expense } from '../../api/types';
 import { buildExpenseForm } from '../../data/builders';
-import { expect, test } from '../../fixtures';
+import { expect, signedInAs, test } from '../../fixtures';
 import { formatCents } from '../../utils/money';
 
 // Signed in through storageState: the worker's account session from the setup project.
@@ -20,10 +20,12 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
         currentUser,
         cleanup,
     }) => {
+        await signedInAs(currentUser);
+
         const form = buildExpenseForm({ amount: '12.50' });
 
         const { created, request } =
-            await test.step('Add an expense through the form', async () => {
+            await test.step(`Add "${form.title}" for ${form.amount} through the form`, async () => {
                 const response = await app.expensesPage.add(form);
                 expect(response.status()).toBe(201);
                 const expense = (await response.json()) as Expense;
@@ -41,7 +43,7 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
             });
         });
 
-        await test.step('The expense appears in the list', async () => {
+        await test.step(`The expense appears in the list with ${form.amount}`, async () => {
             await expect(app.expensesPage.item(form.title)).toContainText('12.50');
         });
 
@@ -60,8 +62,11 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
         app,
         db,
         expense,
+        currentUser,
     }) => {
-        await test.step('Delete the expense from the list', async () => {
+        await signedInAs(currentUser);
+
+        await test.step(`Delete "${expense.title}" from the list`, async () => {
             const response = await app.expensesPage.delete(expense.title);
             expect(response.status()).toBe(204);
         });
@@ -77,6 +82,8 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
     });
 
     test('The total matches the sum stored in the database', async ({ app, db, currentUser }) => {
+        await signedInAs(currentUser);
+
         const totalCents = await db.expenses.totalCentsFor(currentUser.id);
 
         await expect(app.expensesPage.total).toHaveText(formatCents(totalCents));

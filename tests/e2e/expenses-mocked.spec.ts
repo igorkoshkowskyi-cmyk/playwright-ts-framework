@@ -1,11 +1,13 @@
 import { buildExpenseForm } from '../../data/builders';
-import { expect, test } from '../../fixtures';
+import { expect, signedInAs, test } from '../../fixtures';
 
 // Front-end behaviour on responses the real backend cannot easily give: page.route replaces them.
 // Nothing here reaches the database, so the real end-to-end flows live in expenses.spec.ts.
 // No beforeEach that opens the page: a mock of the first list load must be set before it.
 test.describe('Expenses: mocked backend', { tag: '@expenses' }, () => {
-    test('A failed save shows an error and keeps the form', async ({ app, page }) => {
+    test('A failed save shows an error and keeps the form', async ({ app, page, currentUser }) => {
+        await signedInAs(currentUser);
+
         await page.route('**/api/expenses', (route) =>
             route.request().method() === 'POST'
                 ? route.fulfill({
@@ -17,7 +19,7 @@ test.describe('Expenses: mocked backend', { tag: '@expenses' }, () => {
         await app.expensesPage.openPage();
         const form = buildExpenseForm();
 
-        await test.step('Submit the form while the server responds with 500', async () => {
+        await test.step(`Submit "${form.title}" while the server responds with 500`, async () => {
             const response = await app.expensesPage.add(form);
             expect(response.status()).toBe(500);
         });
@@ -37,7 +39,9 @@ test.describe('Expenses: mocked backend', { tag: '@expenses' }, () => {
         });
     });
 
-    test('An empty list shows the empty state', async ({ app, page }) => {
+    test('An empty list shows the empty state', async ({ app, page, currentUser }) => {
+        await signedInAs(currentUser);
+
         await page.route('**/api/expenses', (route) =>
             route.request().method() === 'GET'
                 ? route.fulfill({ json: { items: [], totalCents: 0 } })
@@ -53,7 +57,10 @@ test.describe('Expenses: mocked backend', { tag: '@expenses' }, () => {
     test('Adding an expense with an invalid amount is stopped by the form without a request', async ({
         app,
         apiCalls,
+        currentUser,
     }) => {
+        await signedInAs(currentUser);
+
         await app.expensesPage.openPage();
 
         await test.step('Submit the form with a zero amount', async () => {

@@ -7,3 +7,6 @@ export const test = mergeTests(apiTest, appTest);
 
 /** Playwright's expect with the custom matchers toMatchSchema and toFailWithApiError. */
 export { expect } from './expect';
+
+/** The first step of a test that runs with the worker's session: names the account. */
+export { signedInAs } from './steps';
