@@ -137,14 +137,22 @@ jobs:
                   path: allure-history.jsonl
                   key: allure-history-${{ github.run_id }}
                   restore-keys: allure-history-
-            - run: npx allure generate allure-results
+            # QUALITY_GATE switches on the rule of allurerc.mjs: a full run must have all its tests.
+            # When the rule fails, the command fails after it has written the report, so the uploads
+            # below still run and the report shows the failed rule in its Quality Gates tab.
+            - name: Build the Allure report and check the quality gate
+              run: npx allure generate allure-results
+              env:
+                  QUALITY_GATE: 'true'
 
             - uses: actions/upload-artifact@v7
+              if: ${{ !cancelled() }}
               with:
                   name: playwright-report
                   path: playwright-report
                   retention-days: 14
             - uses: actions/upload-artifact@v7
+              if: ${{ !cancelled() }}
               with:
                   name: allure-report
                   path: allure-report

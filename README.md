@@ -11,7 +11,8 @@ typed API layer, page objects, fixtures, database checks, network mocks, per-wor
 sharded CI with merged reports, and k6 load tests with thresholds.
 
 **85 tests**: 36 through the API, 16 in the browser on each of three screen sizes, and the setup
-that registers the accounts. CI runs them in two shards in under three minutes.
+that registers the accounts. CI runs them in two shards in under three minutes. Each shard runs
+the setup for itself, so the CI report counts 86.
 
 This repository holds only the tests. The app under test is a separate project,
 [`expense-tracker-app`](https://github.com/igorkoshkowskyi-cmyk/expense-tracker-app)
@@ -356,6 +357,9 @@ responses with `page.route`, so nothing there reaches the database:
    already has Chromium and WebKit, and its tag must match `@playwright/test` in `package.json`.
    A failed test shows up as an annotation on the run, at its file and line (`github` reporter).
 3. **report**: merges the shard blob reports into one HTML report and builds Allure with history.
+   A quality gate (`allurerc.mjs`) fails this job when fewer tests ran than a full run has: a
+   wrong grep, a skipped project or a lost shard would otherwise pass unnoticed, because every
+   test that did run is green. The report shows the rule in its Quality Gates tab.
    It runs after failed tests too, but not when the tests never started. In the Allure report
    every Playwright project is an environment (`allurerc.mjs`): the list can be switched between
    `API`, `Web`, `Tablet` and `Mobile`, and the page of a test compares its result on the three
