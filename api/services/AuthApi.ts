@@ -1,27 +1,24 @@
-import type { APIRequestContext } from '@playwright/test';
-import { ApiError, unwrap } from '../http';
+import { ApiError, type HttpClient } from '../http';
 import type { Credentials, RegisterInput, User } from '../types';
 
 export class AuthApi {
-    constructor(private readonly request: APIRequestContext) {}
+    constructor(private readonly http: HttpClient) {}
 
     /** Creates the user and signs the context in: the session cookie stays in the context. */
-    async register(input: RegisterInput): Promise<User> {
-        return unwrap<User>(await this.request.post('/api/auth/register', { data: input }));
+    register(input: RegisterInput): Promise<User> {
+        return this.http.post<User>('/api/auth/register', input);
     }
 
-    async login({ email, password }: Credentials): Promise<User> {
-        return unwrap<User>(
-            await this.request.post('/api/auth/login', { data: { email, password } })
-        );
+    login({ email, password }: Credentials): Promise<User> {
+        return this.http.post<User>('/api/auth/login', { email, password });
     }
 
     async logout() {
-        await unwrap(await this.request.post('/api/auth/logout'));
+        await this.http.post('/api/auth/logout');
     }
 
-    async currentUser(): Promise<User> {
-        return unwrap<User>(await this.request.get('/api/me'));
+    currentUser(): Promise<User> {
+        return this.http.get<User>('/api/me');
     }
 
     /** Find-or-create for test accounts: a taken email means the account already exists. */

@@ -1,4 +1,7 @@
-import type { APIResponse } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
+import type { HttpLog } from '../utils/HttpLog';
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 // What can be read safely from any error response, even one that breaks the contract;
 // the contract itself is ApiErrorBody in types.ts and apiErrorSchema in schemas/apiErrorSchema.ts.
@@ -27,16 +30,51 @@ export class ApiError extends Error {
     }
 }
 
-/** Returns the parsed body of a 2xx response, or throws ApiError. */
-export async function unwrap<T>(response: APIResponse): Promise<T> {
-    if (response.status() === 204) {
-        return undefined as T;
+/**
+ * The one place that sends a request: returns the parsed body of a 2xx response, or throws
+ * ApiError. With a log, every exchange is recorded there, so a failed test can show them.
+ */
+export class HttpClient {
+    constructor(
+        private readonly request: APIRequestContext,
+        private readonly log?: HttpLog
+    ) {}
+
+    get<T>(path: string): Promise<T> {
+        return this.send<T>('GET', path);
     }
-    const body: unknown = await response.json().catch(() => undefined);
-    if (!response.ok()) {
-        throw new ApiError(response.status(), body, response.statusText());
+
+    post<T>(path: string, data?: unknown): Promise<T> {
+        return this.send<T>('POST', path, data);
     }
-    return body as T;
+
+    put<T>(path: string, data: unknown): Promise<T> {
+        return this.send<T>('PUT', path, data);
+    }
+
+    async delete(path: string) {
+        await this.send('DELETE', path);
+    }
+
+    private async send<T>(method: HttpMethod, path: string, data?: unknown): Promise<T> {
+        const response = await this.request.fetch(path, { method, data });
+        const status = response.status();
+        // 204 No Content has no body to parse
+        const body: unknown =
+            status === 204 ? undefined : await response.json().catch(() => undefined);
+        this.log?.add({
+            from: 'api client',
+            method,
+            url: response.url(),
+            requestBody: data,
+            status,
+            responseBody: body,
+        });
+        if (!response.ok()) {
+            throw new ApiError(status, body, response.statusText());
+        }
+        return body as T;
+    }
 }
 
 /** Cleanup helper: deleting something that is already gone is fine, any other error is not. */

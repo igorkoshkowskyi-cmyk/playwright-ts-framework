@@ -232,8 +232,17 @@ loop that applies it switches the rule off for that one line.
 ### API layer
 
 Tests never build URLs or parse JSON. `ApiClient` exposes typed services, `BaseApiService` gives
-CRUD for a REST resource, and `unwrap()` returns the typed body or throws `ApiError` with `status`,
-`code`, `field` and the raw error body.
+CRUD for a REST resource, and `HttpClient` is the one place that sends a request: it returns the
+typed body or throws `ApiError` with `status`, `code`, `field` and the raw error body.
+
+### What a failed test shows
+
+A failed test gets an `HTTP exchanges` attachment: every request and response of the test, in
+order, as JSON. The API clients write them through `HttpClient`, the page through its `response`
+event, mocked responses included, and both write into one `httpLog` fixture
+([`fixtures/httpLog.ts`](fixtures/httpLog.ts)). So the report says what the server was asked and
+how it responded, and the cause is readable without a rerun. Passwords are replaced with `***`,
+because the report is published. A passed test gets no attachment.
 
 ### Contract checks and custom matchers
 

@@ -1,4 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
+import type { HttpLog } from '../utils/HttpLog';
+import { HttpClient } from './http';
 import { AuthApi } from './services/AuthApi';
 import { ExpensesApi } from './services/ExpensesApi';
 
@@ -7,8 +9,10 @@ export class ApiClient {
     readonly auth: AuthApi;
     readonly expenses: ExpensesApi;
 
-    constructor(request: APIRequestContext) {
-        this.auth = new AuthApi(request);
-        this.expenses = new ExpensesApi(request);
+    /** With a log, every exchange of every service is recorded there. */
+    constructor(request: APIRequestContext, log?: HttpLog) {
+        const http = new HttpClient(request, log);
+        this.auth = new AuthApi(http);
+        this.expenses = new ExpensesApi(http);
     }
 }
