@@ -16,14 +16,14 @@ const isCI = Boolean(process.env.CI);
 
 /**
  * One e2e project per layout. The device option makes PageFactory pick that layout's page
- * objects; tests tagged for another layout (@web, @tablet, @mobile) are filtered out.
+ * objects; tests tagged for another layout (@Web, @Tablet, @Mobile) are filtered out.
  */
 function e2eProject(device: Device, profile: Project['use']): Project<DeviceOptions> {
     const otherLayouts = DEVICES.filter((d) => d !== device).map((d) => `@${d}`);
     return {
-        name: `e2e-${device}`,
+        name: `E2E-${device}`,
         testDir: './tests/e2e',
-        dependencies: ['setup'],
+        dependencies: ['Setup'],
         grepInvert: new RegExp(otherLayouts.join('|')),
         use: { ...profile, device },
     };
@@ -66,15 +66,15 @@ export default defineConfig<DeviceOptions>({
 
     projects: [
         // registers the accounts and saves one session file per account
-        { name: 'setup', testMatch: /auth\.setup\.ts/ },
+        { name: 'Setup', testMatch: /auth\.setup\.ts/ },
         {
-            name: 'api',
+            name: 'API',
             testDir: './tests/api',
-            dependencies: ['setup'],
+            dependencies: ['Setup'],
         },
-        e2eProject('web', devices['Desktop Chrome']),
+        e2eProject('Web', devices['Desktop Chrome']),
         // iPad runs on WebKit, so the suite covers a second browser engine too
-        e2eProject('tablet', devices['iPad (gen 7)']),
-        e2eProject('mobile', devices['Pixel 7']),
+        e2eProject('Tablet', devices['iPad (gen 7)']),
+        e2eProject('Mobile', devices['Pixel 7']),
     ],
 });

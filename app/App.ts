@@ -6,7 +6,7 @@ import type { RegisterPage } from './pages/interfaces/RegisterPage';
 
 /**
  * The one page object tests use. It takes the device of the running project
- * (e2e-web, e2e-tablet, e2e-mobile) and holds that screen type's pages behind their
+ * (E2E-Web, E2E-Tablet, E2E-Mobile) and holds that screen type's pages behind their
  * interfaces, so a spec runs unchanged on every screen size.
  */
 export class App {
