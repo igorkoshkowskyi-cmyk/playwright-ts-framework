@@ -10,7 +10,7 @@ test.describe('Responsive layout', () => {
     });
 
     test(
-        'web shows the form and the account area, expenses as a table',
+        'Web shows the form and the account area, expenses as a table',
         { tag: ['@web', '@expenses'] },
         async ({ app }) => {
             const expenses = app.expensesPage;
@@ -33,7 +33,7 @@ test.describe('Responsive layout', () => {
     );
 
     test(
-        'tablet opens the form with New expense, expenses as a table',
+        'Tablet opens the form with New expense, expenses as a table',
         { tag: ['@tablet', '@expenses'] },
         async ({ app }) => {
             const expenses = app.expensesPage;
@@ -60,7 +60,7 @@ test.describe('Responsive layout', () => {
     );
 
     test(
-        'mobile shows expenses as cards and the account area in the menu',
+        'Mobile shows expenses as cards and the account area in the menu',
         { tag: ['@mobile', '@expenses'] },
         async ({ app, account }) => {
             const expenses = app.expensesPage;
@@ -82,9 +82,13 @@ test.describe('Responsive layout', () => {
         }
     );
 
-    test('user signs out from any layout', { tag: '@login' }, async ({ app, page }) => {
-        await app.expensesPage.signOut();
+    test(
+        'Signing out returns to the sign-in page on any layout',
+        { tag: '@login' },
+        async ({ app, page }) => {
+            await app.expensesPage.signOut();
 
-        await expect(page).toHaveURL(/\/login$/);
-    });
+            await expect(page).toHaveURL(/\/login$/);
+        }
+    );
 });

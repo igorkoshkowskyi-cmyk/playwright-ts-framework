@@ -13,7 +13,7 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
         await expect(app.expensesPage.item(expense.title)).toBeVisible();
     });
 
-    test('adds an expense and stores it for the current user', async ({
+    test('Adding an expense lists it and stores it for the current user', async ({
         app,
         api,
         db,
@@ -56,7 +56,11 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
         });
     });
 
-    test('deletes an expense', async ({ app, db, expense }) => {
+    test('Deleting an expense removes it from the page and the database', async ({
+        app,
+        db,
+        expense,
+    }) => {
         await test.step('Delete the expense from the list', async () => {
             const response = await app.expensesPage.delete(expense.title);
             expect(response.status()).toBe(204);
@@ -72,7 +76,7 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
         });
     });
 
-    test('total matches the sum stored in the database', async ({ app, db, currentUser }) => {
+    test('The total matches the sum stored in the database', async ({ app, db, currentUser }) => {
         const totalCents = await db.expenses.totalCentsFor(currentUser.id);
 
         await expect(app.expensesPage.total).toHaveText(formatCents(totalCents));

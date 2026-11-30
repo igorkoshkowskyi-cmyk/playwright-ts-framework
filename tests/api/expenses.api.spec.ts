@@ -3,7 +3,7 @@ import { EXPENSE_BY_ID_CALLS } from '../../data/cases/protectedCalls';
 import { expect, test } from '../../fixtures';
 
 test.describe('Expenses API', { tag: '@expenses' }, () => {
-    test('create stores the expense for the current user', async ({
+    test('Creating an expense stores it for the current user', async ({
         api,
         db,
         currentUser,
@@ -38,13 +38,13 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
         });
     });
 
-    test('get by id returns the expense', async ({ api, expense }) => {
+    test('Getting an expense by id returns it', async ({ api, expense }) => {
         const found = await api.expenses.getById(expense.id);
 
         expect(found).toEqual(expense);
     });
 
-    test('update replaces the stored values', async ({ api, db, expense }) => {
+    test('Updating an expense replaces the stored values', async ({ api, db, expense }) => {
         const changes = buildExpense({ title: `${expense.title}-upd`, amountCents: 999 });
 
         const updated = await test.step('Update the expense', () =>
@@ -63,7 +63,7 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
         });
     });
 
-    test('delete removes the expense', async ({ api, db, expense }) => {
+    test('Deleting an expense removes it', async ({ api, db, expense }) => {
         await test.step('Delete the expense', () => api.expenses.delete(expense.id));
 
         await test.step('The API no longer returns the expense', async () => {
@@ -76,7 +76,7 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
         });
     });
 
-    test('create rejects a non-positive amount', async ({ api }) => {
+    test('Creating an expense with a non-positive amount is rejected', async ({ api }) => {
         await expect(api.expenses.create(buildExpense({ amountCents: 0 }))).toFailWithApiError(
             400,
             'validation',
@@ -87,7 +87,7 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
     // data-driven: one test per call that takes an expense id, made by a signed-in user who does
     // not own the expense; 404, not 403, so the API does not reveal that the expense exists
     for (const { endpoint, call } of EXPENSE_BY_ID_CALLS) {
-        test(`another user gets 404 for ${endpoint}`, async ({
+        test(`${endpoint} responds with 404 to another user`, async ({
             anonApi,
             api,
             db,

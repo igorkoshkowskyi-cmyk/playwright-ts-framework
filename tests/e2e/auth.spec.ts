@@ -10,7 +10,7 @@ test.describe('Sign in', { tag: '@login' }, () => {
         await app.loginPage.openPage();
     });
 
-    test('user signs in and lands on their expenses', async ({ app, account, page }) => {
+    test('Signing in opens the expenses page for the user', async ({ app, account, page }) => {
         await test.step('Sign in with valid credentials', async () => {
             const response = await app.loginPage.signIn(account.email, account.password);
             expect(response.status()).toBe(200);
@@ -29,7 +29,11 @@ test.describe('Sign in', { tag: '@login' }, () => {
 
     // data-driven: one test per row of data/cases/signIn.ts, each rejected by the server
     for (const { name, credentials } of WRONG_CREDENTIALS) {
-        test(`${name} shows an error and creates no session`, async ({ app, account, context }) => {
+        test(`Signing in with ${name} shows an error and creates no session`, async ({
+            app,
+            account,
+            context,
+        }) => {
             const { email, password } = credentials(account);
 
             const response = await test.step(`Sign in with ${name}`, () =>
@@ -52,7 +56,7 @@ test.describe('Sign in', { tag: '@login' }, () => {
 
     // data-driven: the form itself stops each row, so nothing reaches the server
     for (const { name, credentials } of EMPTY_CREDENTIALS) {
-        test(`${name} is stopped by the form without a request`, async ({
+        test(`Signing in with ${name} is stopped by the form without a request`, async ({
             app,
             account,
             apiCalls,
@@ -80,7 +84,12 @@ test.describe('Registration', { tag: '@registration' }, () => {
         await app.registerPage.openPage();
     });
 
-    test('new user registers and is stored in the database', async ({ app, db, cleanup, page }) => {
+    test('Registering opens the expenses page and stores the user in the database', async ({
+        app,
+        db,
+        cleanup,
+        page,
+    }) => {
         const user = buildUser();
 
         await test.step('Register through the form', async () => {

@@ -5,7 +5,7 @@ import { expect, test } from '../../fixtures';
 // Nothing here reaches the database, so the real end-to-end flows live in expenses.spec.ts.
 // No beforeEach that opens the page: a mock of the first list load must be set before it.
 test.describe('Expenses: mocked backend', { tag: '@expenses' }, () => {
-    test('keeps the form and shows an error when saving fails', async ({ app, page }) => {
+    test('A failed save shows an error and keeps the form', async ({ app, page }) => {
         await page.route('**/api/expenses', (route) =>
             route.request().method() === 'POST'
                 ? route.fulfill({
@@ -37,7 +37,7 @@ test.describe('Expenses: mocked backend', { tag: '@expenses' }, () => {
         });
     });
 
-    test('shows the empty state for an empty list', async ({ app, page }) => {
+    test('An empty list shows the empty state', async ({ app, page }) => {
         await page.route('**/api/expenses', (route) =>
             route.request().method() === 'GET'
                 ? route.fulfill({ json: { items: [], totalCents: 0 } })
@@ -50,7 +50,10 @@ test.describe('Expenses: mocked backend', { tag: '@expenses' }, () => {
         await expect(app.expensesPage.total).toHaveText('0.00');
     });
 
-    test('does not call the API when the amount is invalid', async ({ app, apiCalls }) => {
+    test('Adding an expense with an invalid amount is stopped by the form without a request', async ({
+        app,
+        apiCalls,
+    }) => {
         await app.expensesPage.openPage();
 
         await test.step('Submit the form with a zero amount', async () => {

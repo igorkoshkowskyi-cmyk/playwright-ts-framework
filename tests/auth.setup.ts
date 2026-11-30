@@ -6,7 +6,7 @@ import { ACCOUNTS, authFile } from '../fixtures/accounts';
 // Find-or-create every account from data/accounts.json, sign in, save the session file.
 // One cookie file serves both the browser context and the API request context.
 // Request contexts take baseURL from the config, so paths below are relative.
-setup('register test accounts and save their sessions', async ({ playwright, baseURL }) => {
+setup('Register test accounts and save their sessions', async ({ playwright, baseURL }) => {
     const probe = await playwright.request.newContext();
     const health = await probe.get('/health').catch(() => undefined);
     await probe.dispose();

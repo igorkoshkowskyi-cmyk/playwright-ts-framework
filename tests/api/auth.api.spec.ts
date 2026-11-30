@@ -5,7 +5,7 @@ import { EMPTY_CREDENTIALS, WRONG_CREDENTIALS } from '../../data/cases/signIn';
 import { expect, test } from '../../fixtures';
 
 test.describe('Auth API: registration', { tag: '@registration' }, () => {
-    test('register creates a user and stores only a password hash', async ({
+    test('Registering creates a user and stores only a password hash', async ({
         anonApi,
         db,
         cleanup,
@@ -30,7 +30,10 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
         });
     });
 
-    test('register rejects an email that is already taken', async ({ anonApi, account }) => {
+    test('Registering with an email that is already taken is rejected', async ({
+        anonApi,
+        account,
+    }) => {
         await expect(anonApi.auth.register(account)).toFailWithApiError(
             409,
             'email_taken',
@@ -40,7 +43,7 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
 
     // data-driven: one test per row, each names the field the API must reject
     for (const { name, input, field } of INVALID_REGISTRATIONS) {
-        test(`register rejects ${name}`, async ({ anonApi, db, cleanup }) => {
+        test(`Registering with ${name} is rejected`, async ({ anonApi, db, cleanup }) => {
             const user = buildUser(input);
             // only matters if the API wrongly accepts the input: the user must not stay behind
             cleanup.add(() => db.users.deleteByEmail(user.email));
@@ -54,7 +57,7 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
 
     // data-driven: the same boundaries from the allowed side, each row must be accepted as it is
     for (const { name, input } of VALID_REGISTRATIONS) {
-        test(`register accepts ${name}`, async ({ anonApi, db, cleanup }) => {
+        test(`Registering with ${name} is accepted`, async ({ anonApi, db, cleanup }) => {
             const user = buildUser(input);
             cleanup.add(() => db.users.deleteByEmail(user.email));
 
@@ -69,7 +72,7 @@ test.describe('Auth API: sign-in', { tag: '@login' }, () => {
     // data-driven: every wrong or empty pair gets the same response, so the API never tells
     // which part was wrong and cannot be used to find registered emails
     for (const { name, credentials } of [...WRONG_CREDENTIALS, ...EMPTY_CREDENTIALS]) {
-        test(`login rejects ${name}`, async ({ anonApi, account }) => {
+        test(`Signing in with ${name} is rejected`, async ({ anonApi, account }) => {
             await expect(anonApi.auth.login(credentials(account))).toFailWithApiError(
                 401,
                 'invalid_credentials'
