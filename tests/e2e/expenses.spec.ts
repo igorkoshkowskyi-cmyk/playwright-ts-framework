@@ -13,50 +13,48 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
         await expect(app.expensesPage.item(expense.title)).toBeVisible();
     });
 
-    test('Adding an expense lists it and stores it for the current user', async ({
-        app,
-        api,
-        db,
-        currentUser,
-        cleanup,
-    }) => {
-        await signedInAs(currentUser);
+    test(
+        'Adding an expense lists it and stores it for the current user',
+        { tag: '@blocking' },
+        async ({ app, api, db, currentUser, cleanup }) => {
+            await signedInAs(currentUser);
 
-        const form = buildExpenseForm({ amount: '12.50' });
+            const form = buildExpenseForm({ amount: '12.50' });
 
-        const { created, request } =
-            await test.step(`Add "${form.title}" for ${form.amount} through the form`, async () => {
-                const response = await app.expensesPage.add(form);
-                expect(response.status()).toBe(201);
-                const expense = (await response.json()) as Expense;
-                cleanup.add(() => api.expenses.delete(expense.id));
-                return { created: expense, request: response.request() };
+            const { created, request } =
+                await test.step(`Add "${form.title}" for ${form.amount} through the form`, async () => {
+                    const response = await app.expensesPage.add(form);
+                    expect(response.status()).toBe(201);
+                    const expense = (await response.json()) as Expense;
+                    cleanup.add(() => api.expenses.delete(expense.id));
+                    return { created: expense, request: response.request() };
+                });
+
+            await test.step('The page sent JSON with the amount in cents', () => {
+                expect(request.headers()['content-type']).toContain('application/json');
+                expect(request.postDataJSON()).toEqual({
+                    title: form.title,
+                    amountCents: 1250,
+                    category: form.category,
+                    spentOn: form.spentOn,
+                });
             });
 
-        await test.step('The page sent JSON with the amount in cents', () => {
-            expect(request.headers()['content-type']).toContain('application/json');
-            expect(request.postDataJSON()).toEqual({
-                title: form.title,
-                amountCents: 1250,
-                category: form.category,
-                spentOn: form.spentOn,
+            await test.step(`The expense appears in the list with ${form.amount}`, async () => {
+                await expect(app.expensesPage.item(form.title)).toContainText('12.50');
             });
-        });
 
-        await test.step(`The expense appears in the list with ${form.amount}`, async () => {
-            await expect(app.expensesPage.item(form.title)).toContainText('12.50');
-        });
-
-        await test.step('The row is stored for the current user', async () => {
-            const row = await db.expenses.findById(created.id);
-            expect(row).toMatchObject({
-                user_id: currentUser.id,
-                amount_cents: 1250,
-                category: form.category,
-                spent_on: form.spentOn,
+            await test.step('The row is stored for the current user', async () => {
+                const row = await db.expenses.findById(created.id);
+                expect(row).toMatchObject({
+                    user_id: currentUser.id,
+                    amount_cents: 1250,
+                    category: form.category,
+                    spent_on: form.spentOn,
+                });
             });
-        });
-    });
+        }
+    );
 
     test('Deleting an expense removes it from the page and the database', async ({
         app,

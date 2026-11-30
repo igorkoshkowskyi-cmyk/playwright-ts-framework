@@ -10,22 +10,26 @@ test.describe('Sign in', { tag: '@login' }, () => {
         await app.loginPage.openPage();
     });
 
-    test('Signing in opens the expenses page for the user', async ({ app, account, page }) => {
-        await test.step(`Sign in as ${account.email}`, async () => {
-            const response = await app.loginPage.signIn(account.email, account.password);
-            expect(response.status()).toBe(200);
-        });
+    test(
+        'Signing in opens the expenses page for the user',
+        { tag: '@blocking' },
+        async ({ app, account, page }) => {
+            await test.step(`Sign in as ${account.email}`, async () => {
+                const response = await app.loginPage.signIn(account.email, account.password);
+                expect(response.status()).toBe(200);
+            });
 
-        await test.step('The expenses page opens', async () => {
-            await expect(page).toHaveURL(/\/expenses$/);
-        });
+            await test.step('The expenses page opens', async () => {
+                await expect(page).toHaveURL(/\/expenses$/);
+            });
 
-        await test.step('Open the account menu', () => app.expensesPage.openAccountMenu());
+            await test.step('Open the account menu', () => app.expensesPage.openAccountMenu());
 
-        await test.step(`The account area shows "${account.name}"`, async () => {
-            await expect(app.expensesPage.userName).toHaveText(account.name);
-        });
-    });
+            await test.step(`The account area shows "${account.name}"`, async () => {
+                await expect(app.expensesPage.userName).toHaveText(account.name);
+            });
+        }
+    );
 
     // data-driven: one test per row of data/cases/signIn.ts, each rejected by the server
     for (const { name, credentials } of WRONG_CREDENTIALS) {
@@ -84,33 +88,32 @@ test.describe('Registration', { tag: '@registration' }, () => {
         await app.registerPage.openPage();
     });
 
-    test('Registering opens the expenses page and stores the user in the database', async ({
-        app,
-        db,
-        cleanup,
-        page,
-    }) => {
-        const user = buildUser();
+    test(
+        'Registering opens the expenses page and stores the user in the database',
+        { tag: '@blocking' },
+        async ({ app, db, cleanup, page }) => {
+            const user = buildUser();
 
-        await test.step(`Register ${user.email} through the form`, async () => {
-            const response = await app.registerPage.register(user);
-            cleanup.add(() => db.users.deleteByEmail(user.email));
-            expect(response.status()).toBe(201);
-        });
+            await test.step(`Register ${user.email} through the form`, async () => {
+                const response = await app.registerPage.register(user);
+                cleanup.add(() => db.users.deleteByEmail(user.email));
+                expect(response.status()).toBe(201);
+            });
 
-        await test.step('The expenses page opens', async () => {
-            await expect(page).toHaveURL(/\/expenses$/);
-        });
+            await test.step('The expenses page opens', async () => {
+                await expect(page).toHaveURL(/\/expenses$/);
+            });
 
-        await test.step('Open the account menu', () => app.expensesPage.openAccountMenu());
+            await test.step('Open the account menu', () => app.expensesPage.openAccountMenu());
 
-        await test.step(`The account area shows "${user.name}"`, async () => {
-            await expect(app.expensesPage.userName).toHaveText(user.name);
-        });
+            await test.step(`The account area shows "${user.name}"`, async () => {
+                await expect(app.expensesPage.userName).toHaveText(user.name);
+            });
 
-        await test.step('The user is stored in the database', async () => {
-            const row = await db.users.findByEmail(user.email);
-            expect(row).toMatchObject({ name: user.name });
-        });
-    });
+            await test.step('The user is stored in the database', async () => {
+                const row = await db.users.findByEmail(user.email);
+                expect(row).toMatchObject({ name: user.name });
+            });
+        }
+    );
 });

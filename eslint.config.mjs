@@ -101,7 +101,8 @@ export default defineConfig([
             ],
             // The only tags specs may use, so a typo such as @regsitration fails the lint instead
             // of silently dropping tests out of a --grep run. Device tags are filtered by the e2e
-            // projects in playwright.config.ts, feature and entity tags are for --grep.
+            // projects in playwright.config.ts, feature and entity tags are for --grep, and
+            // @blocking marks the tests the quality gate depends on (allurerc.mjs).
             'playwright/valid-test-tags': [
                 'error',
                 {
@@ -112,6 +113,7 @@ export default defineConfig([
                         '@login',
                         '@registration',
                         '@expenses',
+                        '@blocking',
                     ],
                 },
             ],
