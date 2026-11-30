@@ -56,8 +56,24 @@ export class HttpClient {
         await this.send('DELETE', path);
     }
 
-    private async send<T>(method: HttpMethod, path: string, data?: unknown): Promise<T> {
-        const response = await this.request.fetch(path, { method, data });
+    /** Sends the text as it is, declared as JSON: for tests of bodies that are not valid JSON. */
+    postText<T>(path: string, text: string): Promise<T> {
+        return this.send<T>('POST', path, Buffer.from(text), {
+            'content-type': 'application/json',
+        });
+    }
+
+    private async send<T>(
+        method: HttpMethod,
+        path: string,
+        data?: unknown,
+        headers?: Record<string, string>
+    ): Promise<T> {
+        const response = await this.request.fetch(path, {
+            method,
+            data,
+            ...(headers && { headers }),
+        });
         const status = response.status();
         // 204 No Content has no body to parse
         const body: unknown =
@@ -66,7 +82,7 @@ export class HttpClient {
             from: 'api client',
             method,
             url: response.url(),
-            requestBody: data,
+            requestBody: Buffer.isBuffer(data) ? data.toString() : data,
             status,
             responseBody: body,
         });

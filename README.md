@@ -10,9 +10,9 @@ API and end-to-end tests for a small expense tracker, written the way a producti
 typed API layer, page objects, fixtures, database checks, network mocks, per-worker test accounts,
 sharded CI with merged reports, and k6 load tests with thresholds.
 
-**85 tests**: 36 through the API, 16 in the browser on each of three screen sizes, and the setup
+**178 tests**: 129 through the API, 16 in the browser on each of three screen sizes, and the setup
 that registers the accounts. CI runs them in two shards in under three minutes. Each shard runs
-the setup for itself, so the CI report counts 86.
+the setup for itself, so the CI report counts 179.
 
 This repository holds only the tests. The app under test is a separate project,
 [`expense-tracker-app`](https://github.com/igorkoshkowskyi-cmyk/expense-tracker-app)
@@ -237,7 +237,28 @@ loop that applies it switches the rule off for that one line.
 
 Tests never build URLs or parse JSON. `ApiClient` exposes typed services, `BaseApiService` gives
 CRUD for a REST resource, and `HttpClient` is the one place that sends a request: it returns the
-typed body or throws `ApiError` with `status`, `code`, `field` and the raw error body.
+typed body or throws `ApiError` with `status`, `code`, `field` and the raw error body. The few
+requests no service has a method for, a path that does not exist or a body that is not JSON, go
+through `api.http`.
+
+### API coverage
+
+Every endpoint of the app, and what is checked for each:
+
+| Endpoint                   | Works as it should                            | Wrong input                                    | No session | Another user | Response shape |
+| -------------------------- | --------------------------------------------- | ---------------------------------------------- | ---------- | ------------ | -------------- |
+| `POST /api/auth/register`  | creates the user, signs in, stores a hash     | 14 rows on 3 fields, a taken email in any case | open       | n/a          | yes            |
+| `POST /api/auth/login`     | returns the user, starts a session            | 10 wrong, empty and mistyped pairs             | open       | n/a          | yes            |
+| `POST /api/auth/logout`    | ends the session, safe without one            | n/a                                            | open       | n/a          | n/a            |
+| `GET /api/me`              | the signed-in user, not a deleted one         | n/a                                            | 401        | n/a          | yes            |
+| `GET /api/expenses`        | newest first, the total, empty for a new user | n/a                                            | 401        | not listed   | yes            |
+| `POST /api/expenses`       | stores the expense, 11 allowed boundaries     | 19 rows on 4 fields, a body that is not JSON   | 401        | n/a          | yes            |
+| `GET /api/expenses/:id`    | returns the expense                           | 5 ids that no expense has                      | 401        | 404          | yes            |
+| `PUT /api/expenses/:id`    | replaces the values                           | the same 19 rows, the same 5 ids               | 401        | 404          | yes            |
+| `DELETE /api/expenses/:id` | removes it, 404 the second time               | the same 5 ids                                 | 401        | 404          | n/a            |
+
+"Open" means the endpoint needs no session, and sign-out and delete return no body to check. A rejected request is also checked for what it left
+behind: no user, no new expense, the existing expense as it was.
 
 ### What a failed test shows
 
@@ -293,11 +314,22 @@ for (const { name, credentials } of WRONG_CREDENTIALS) {
   so it never tells which part was wrong. On the page the wrong pairs reach the server and show
   its error, while the form itself stops the empty ones: the `apiCalls` fixture records the page's
   API requests and proves no sign-in request was sent.
+  The API spec adds what only a direct request can send: a number as the email, a boolean as the
+  password, an empty body, the right password with spaces around it. And the other side: the
+  email in upper case or with spaces around it must sign in.
 - **Registration**, boundary values in `data/cases/registration.ts`, each boundary from both
-  sides. Just outside the rules: an empty name, a name of 51 characters, an email without `@`, a
-  password of 7 characters. Each must fail on its own field, and the database must have no such
-  user. Just inside: a name of 1 and of 50 characters, a password of 8. Each must be accepted
-  as it is.
+  sides. Just outside the rules: a name that is empty, only spaces or 51 characters; an email
+  without `@`, with two, without a dot in the domain or with a space; a password of 7 characters;
+  and each field left out or sent as a number. Each must fail on its own field, and the database
+  must have no such user. Just inside: a name of 1 and of 50 characters, a password of 8. Each
+  must be accepted as it is.
+- **Expenses**, `data/cases/expenses.ts`: the title from 1 to 100 characters, the amount from 1
+  cent to the limit, the category from the list, the date as `YYYY-MM-DD`. Every
+  boundary from both sides, plus wrong types and missing fields. The same table runs against
+  creating and updating, because both must follow the same rules.
+- **Ids that no expense has**, `data/cases/expenseIds.ts`: text, zero, negative, fractional and
+  the largest possible, against every call that takes an id. Each must respond with
+  `404 not_found`.
 - **Protected endpoints**, `data/cases/protectedCalls.ts`: every endpoint behind the session,
   called without one, must respond with `401 unauthorized`. The `:id` calls target a real expense
   of the worker's account, so the 401 proves the session check rather than a missing record, and
@@ -381,9 +413,9 @@ Any failed test makes its test job red, but not every failure should stop a rele
 separates the two, and only these things fail it:
 
 - a **blocking test** failed or did not run. The blocking tests are the flows the product cannot
-  go without: signing in, registering and adding an expense through the page, each on three
-  screens, plus registering and creating an expense through the API. Specs mark them with the
-  `@blocking` tag, and `npm run test:blocking` runs them alone;
+  go without: signing in, registering and adding an expense, each through the page on three
+  screens and through the API. Specs mark them with the `@blocking` tag, and
+  `npm run test:blocking` runs them alone;
 - the **full run lost tests**: fewer ran than a full run has. A wrong grep, a skipped project or a
   lost shard would otherwise pass unnoticed, because every test that did run is green.
 

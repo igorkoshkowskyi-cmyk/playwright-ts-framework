@@ -27,6 +27,19 @@ export function buildExpenseForm(overrides: Partial<ExpenseForm> = {}): ExpenseF
     };
 }
 
+/**
+ * A request body the types would not allow: a field of the wrong type, or left out. The API takes
+ * JSON, so a test of its validation has to send what TypeScript forbids. These two builders are
+ * the one place where the overrides are not type-checked.
+ */
+export function buildUntypedExpense(overrides: Record<string, unknown>): ExpenseInput {
+    return { ...buildExpense(), ...overrides };
+}
+
+export function buildUntypedUser(overrides: Record<string, unknown>): RegisterInput {
+    return { ...buildUser(), ...overrides };
+}
+
 export function buildUser(overrides: Partial<RegisterInput> = {}): RegisterInput {
     const id = unique('user');
     return {

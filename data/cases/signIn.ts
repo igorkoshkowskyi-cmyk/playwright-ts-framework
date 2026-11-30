@@ -40,3 +40,41 @@ export const EMPTY_CREDENTIALS: readonly CredentialsCase[] = [
         credentials: () => ({ email: '', password: '' }),
     },
 ];
+
+/**
+ * A request body that is not a pair of text values. The cast is here because the API client
+ * takes credentials as text only, and the server must not trust that.
+ */
+const untyped = (body: Record<string, unknown>): Credentials => body as unknown as Credentials;
+
+/**
+ * Wrong in ways only a direct request can be. The API must respond to each as to any wrong pair,
+ * with the same 401. The page has no row for these: its form cannot send them.
+ */
+export const API_ONLY_WRONG_CREDENTIALS: readonly CredentialsCase[] = [
+    {
+        name: 'the right password with spaces around it',
+        credentials: ({ email, password }) => ({ email, password: ` ${password} ` }),
+    },
+    {
+        name: 'a number as the email',
+        credentials: ({ password }) => untyped({ email: 123, password }),
+    },
+    {
+        name: 'a boolean as the password',
+        credentials: ({ email }) => untyped({ email, password: true }),
+    },
+    { name: 'an empty body', credentials: () => untyped({}) },
+];
+
+/** The email is not case-sensitive and may come with spaces around it: these must sign in. */
+export const ACCEPTED_CREDENTIALS: readonly CredentialsCase[] = [
+    {
+        name: 'the email in upper case',
+        credentials: ({ email, password }) => ({ email: email.toUpperCase(), password }),
+    },
+    {
+        name: 'spaces around the email',
+        credentials: ({ email, password }) => ({ email: `  ${email}  `, password }),
+    },
+];
