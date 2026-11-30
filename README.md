@@ -269,6 +269,16 @@ event, mocked responses included, and both write into one `httpLog` fixture
 how it responded, and the cause is readable without a rerun. Passwords are replaced with `***`,
 because the report is published. A passed test gets no attachment.
 
+### Errors inside the page
+
+A scenario can pass while the page is broken underneath: a script throws, a handler logs an
+error, and every step still gets through. The `page` fixture in
+[`fixtures/pageErrors.ts`](fixtures/pageErrors.ts) listens for exceptions nobody caught and for
+errors the page logs to the console, and a test with any of them fails, with the errors in the
+message. One kind of line is left out: the browser's own "Failed to load resource" for a 4xx or
+5xx response. Tests of rejected requests cause it on purpose, and the HTTP exchanges already
+hold the status.
+
 ### Contract checks and custom matchers
 
 `api/schemas/` describes every response as a JSON Schema, one file per schema: the user, the
