@@ -17,6 +17,7 @@
         "test:web": "playwright test --project=E2E-Web",
         "test:tablet": "playwright test --project=E2E-Tablet",
         "test:mobile": "playwright test --project=E2E-Mobile",
+        "test:blocking": "playwright test --grep @blocking",
         "report": "playwright show-report",
         "allure": "allure generate allure-results --clean && allure open",
         "perf:smoke": "k6 run -e PROFILE=smoke perf/auth.ts",

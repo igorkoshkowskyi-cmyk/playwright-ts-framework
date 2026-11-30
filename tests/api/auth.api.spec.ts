@@ -5,30 +5,34 @@ import { EMPTY_CREDENTIALS, WRONG_CREDENTIALS } from '../../data/cases/signIn';
 import { expect, signedInAs, test } from '../../fixtures';
 
 test.describe('Auth API: registration', { tag: '@registration' }, () => {
-    test('Registering creates a user and stores only a password hash', async ({
-        anonApi,
-        db,
-        cleanup,
-    }) => {
-        const input = buildUser();
+    test(
+        'Registering creates a user and stores only a password hash',
+        { tag: '@blocking' },
+        async ({ anonApi, db, cleanup }) => {
+            const input = buildUser();
 
-        const user = await test.step(`Register a new user ${input.email}`, async () => {
-            const created = await anonApi.auth.register(input);
-            cleanup.add(() => db.users.deleteByEmail(input.email));
-            return created;
-        });
+            const user = await test.step(`Register a new user ${input.email}`, async () => {
+                const created = await anonApi.auth.register(input);
+                cleanup.add(() => db.users.deleteByEmail(input.email));
+                return created;
+            });
 
-        await test.step('The response has the user without the password', () => {
-            expect(user).toEqual({ id: expect.any(Number), email: input.email, name: input.name });
-        });
+            await test.step('The response has the user without the password', () => {
+                expect(user).toEqual({
+                    id: expect.any(Number),
+                    email: input.email,
+                    name: input.name,
+                });
+            });
 
-        await test.step('The database stores only a password hash', async () => {
-            const row = await db.users.findByEmail(input.email);
-            expect(row?.id).toBe(user.id);
-            expect(row?.password_hash).not.toContain(input.password);
-            expect(row?.password_hash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
-        });
-    });
+            await test.step('The database stores only a password hash', async () => {
+                const row = await db.users.findByEmail(input.email);
+                expect(row?.id).toBe(user.id);
+                expect(row?.password_hash).not.toContain(input.password);
+                expect(row?.password_hash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
+            });
+        }
+    );
 
     test('Registering with an email that is already taken is rejected', async ({
         anonApi,

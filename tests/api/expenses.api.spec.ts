@@ -3,43 +3,42 @@ import { EXPENSE_BY_ID_CALLS } from '../../data/cases/protectedCalls';
 import { expect, signedInAs, test } from '../../fixtures';
 
 test.describe('Expenses API', { tag: '@expenses' }, () => {
-    test('Creating an expense stores it for the current user', async ({
-        api,
-        db,
-        currentUser,
-        cleanup,
-    }) => {
-        await signedInAs(currentUser);
+    test(
+        'Creating an expense stores it for the current user',
+        { tag: '@blocking' },
+        async ({ api, db, currentUser, cleanup }) => {
+            await signedInAs(currentUser);
 
-        const input = buildExpense();
+            const input = buildExpense();
 
-        const created =
-            await test.step(`Create "${input.title}" for ${input.amountCents} cents`, async () => {
-                const expense = await api.expenses.create(input);
-                cleanup.add(() => api.expenses.delete(expense.id));
-                return expense;
+            const created =
+                await test.step(`Create "${input.title}" for ${input.amountCents} cents`, async () => {
+                    const expense = await api.expenses.create(input);
+                    cleanup.add(() => api.expenses.delete(expense.id));
+                    return expense;
+                });
+
+            await test.step('The response has the input, an id and a creation time', () => {
+                expect(created).toEqual({
+                    ...input,
+                    id: expect.any(Number),
+                    createdAt: expect.any(String),
+                });
             });
 
-        await test.step('The response has the input, an id and a creation time', () => {
-            expect(created).toEqual({
-                ...input,
-                id: expect.any(Number),
-                createdAt: expect.any(String),
+            await test.step('The row is stored for the current user', async () => {
+                const row = await db.expenses.findById(created.id);
+                expect(row).toEqual({
+                    id: created.id,
+                    user_id: currentUser.id,
+                    title: input.title,
+                    amount_cents: input.amountCents,
+                    category: input.category,
+                    spent_on: input.spentOn,
+                });
             });
-        });
-
-        await test.step('The row is stored for the current user', async () => {
-            const row = await db.expenses.findById(created.id);
-            expect(row).toEqual({
-                id: created.id,
-                user_id: currentUser.id,
-                title: input.title,
-                amount_cents: input.amountCents,
-                category: input.category,
-                spent_on: input.spentOn,
-            });
-        });
-    });
+        }
+    );
 
     test('Getting an expense by id returns it', async ({ api, expense, currentUser }) => {
         await signedInAs(currentUser);

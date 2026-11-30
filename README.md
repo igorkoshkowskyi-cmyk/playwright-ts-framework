@@ -222,6 +222,9 @@ Besides the device tags, every test carries the area it works with, so a run can
 - `@expenses`: everything done with expenses, in the API, on the page, in each screen's layout
   and with a mocked backend. The expense specs set it once on their `describe`.
 
+One more tag is about importance, not area: `@blocking` marks the tests the
+[quality gate](#quality-gate) depends on.
+
 The specs write tags as plain strings, the usual Playwright form. The list of allowed tags is in
 `eslint.config.mjs` (`allowedTags` of `playwright/valid-test-tags`), so a misspelled tag fails the
 lint instead of silently dropping a test out of a filtered run. The rule reads only string
@@ -357,18 +360,36 @@ responses with `page.route`, so nothing there reaches the database:
    already has Chromium and WebKit, and its tag must match `@playwright/test` in `package.json`.
    A failed test shows up as an annotation on the run, at its file and line (`github` reporter).
 3. **report**: merges the shard blob reports into one HTML report and builds Allure with history.
-   A quality gate (`allurerc.mjs`) fails this job when fewer tests ran than a full run has: a
-   wrong grep, a skipped project or a lost shard would otherwise pass unnoticed, because every
-   test that did run is green. The report shows the rule in its Quality Gates tab. Its Graphs
-   page has only the charts this suite fills with data: status and duration by run, the speedup
-   from parallel workers, stability by test group.
-   It runs after failed tests too, but not when the tests never started. In the Allure report
-   every Playwright project is an environment (`allurerc.mjs`): the list can be switched between
-   `API`, `Web`, `Tablet` and `Mobile`, and the page of a test compares its result on the three
-   screens. A separate block names what the run was made with: the app address and
-   image, Node.js, Playwright and the Chromium and WebKit builds
-   ([`utils/reportEnvironment.ts`](utils/reportEnvironment.ts)).
-4. **pages**: on `main`, publishes the Allure report to GitHub Pages, also when tests failed.
+   It runs after failed tests too, but not when the tests never started.
+4. **gate**: the one check that says whether the build may go further, see
+   [Quality gate](#quality-gate). Its result does not stop the report from being published.
+5. **pages**: on `main`, publishes the Allure report to GitHub Pages, also when tests failed.
+
+What the Allure report adds to a list of tests, all set in `allurerc.mjs`:
+
+- every Playwright project is an environment: the list can be switched between `API`, `Web`,
+  `Tablet` and `Mobile`, and the page of a test compares its result on the three screens;
+- the tree goes by test group, not by file, and the Graphs page has only the charts this suite
+  fills with data: status and duration by run, the speedup from parallel workers, stability by
+  test group;
+- a block names what the run was made with: the app address and image, Node.js, Playwright and
+  the Chromium and WebKit builds ([`utils/reportEnvironment.ts`](utils/reportEnvironment.ts)).
+
+### Quality gate
+
+Any failed test makes its test job red, but not every failure should stop a release. The gate
+separates the two, and only these things fail it:
+
+- a **blocking test** failed or did not run. The blocking tests are the flows the product cannot
+  go without: signing in, registering and adding an expense through the page, each on three
+  screens, plus registering and creating an expense through the API. Specs mark them with the
+  `@blocking` tag, and `npm run test:blocking` runs them alone;
+- the **full run lost tests**: fewer ran than a full run has. A wrong grep, a skipped project or a
+  lost shard would otherwise pass unnoticed, because every test that did run is green.
+
+So a red test job with a green gate means that a test which does not block has failed: work to
+do, not a stop. The rules are in `allurerc.mjs`, the report shows each of them in its Quality
+Gates tab, and the `Quality gate` job is the check to require in branch protection.
 
 Every job has a time limit, so a hung browser cannot hold a runner for hours.
 
