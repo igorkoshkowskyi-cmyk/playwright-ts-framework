@@ -11,14 +11,18 @@ test.describe('Sign in', { tag: '@login' }, () => {
     });
 
     test('user signs in and lands on their expenses', async ({ app, account, page }) => {
-        await test.step('sign in with valid credentials', async () => {
+        await test.step('Sign in with valid credentials', async () => {
             const response = await app.loginPage.signIn(account.email, account.password);
             expect(response.status()).toBe(200);
         });
 
-        await test.step('the expenses page opens for this user', async () => {
+        await test.step('The expenses page opens', async () => {
             await expect(page).toHaveURL(/\/expenses$/);
-            await app.expensesPage.openAccountMenu();
+        });
+
+        await test.step('Open the account menu', () => app.expensesPage.openAccountMenu());
+
+        await test.step('The account area shows the user name', async () => {
             await expect(app.expensesPage.userName).toHaveText(account.name);
         });
     });
@@ -28,13 +32,18 @@ test.describe('Sign in', { tag: '@login' }, () => {
         test(`${name} shows an error and creates no session`, async ({ app, account, context }) => {
             const { email, password } = credentials(account);
 
-            await test.step('sign in, the server responds with 401', async () => {
-                const response = await app.loginPage.signIn(email, password);
+            const response = await test.step(`Sign in with ${name}`, () =>
+                app.loginPage.signIn(email, password));
+
+            await test.step('The server responds with 401', () => {
                 expect(response.status()).toBe(401);
             });
 
-            await test.step('an error is shown and no session cookie is set', async () => {
+            await test.step('The form shows the sign-in error', async () => {
                 await expect(app.loginPage.error).toHaveText('Invalid email or password');
+            });
+
+            await test.step('No session cookie is set', async () => {
                 const cookieNames = (await context.cookies()).map((c) => c.name);
                 expect(cookieNames).not.toContain('sid');
             });
@@ -50,13 +59,16 @@ test.describe('Sign in', { tag: '@login' }, () => {
         }) => {
             const { email, password } = credentials(account);
 
-            await test.step('submit the form', async () => {
+            await test.step(`Submit the form with ${name}`, async () => {
                 await app.loginPage.fillCredentials(email, password);
                 await app.loginPage.submit.click();
             });
 
-            await test.step('an error is shown and no sign-in request is sent', async () => {
+            await test.step('The form asks for the email and the password', async () => {
                 await expect(app.loginPage.error).toHaveText('Email and password are required');
+            });
+
+            await test.step('No sign-in request is sent', () => {
                 expect(apiCalls).not.toContain('POST /api/auth/login');
             });
         });
@@ -71,19 +83,23 @@ test.describe('Registration', { tag: '@registration' }, () => {
     test('new user registers and is stored in the database', async ({ app, db, cleanup, page }) => {
         const user = buildUser();
 
-        await test.step('register through the form', async () => {
+        await test.step('Register through the form', async () => {
             const response = await app.registerPage.register(user);
             cleanup.add(() => db.users.deleteByEmail(user.email));
             expect(response.status()).toBe(201);
         });
 
-        await test.step('the expenses page opens for the new user', async () => {
+        await test.step('The expenses page opens', async () => {
             await expect(page).toHaveURL(/\/expenses$/);
-            await app.expensesPage.openAccountMenu();
+        });
+
+        await test.step('Open the account menu', () => app.expensesPage.openAccountMenu());
+
+        await test.step('The account area shows the new user name', async () => {
             await expect(app.expensesPage.userName).toHaveText(user.name);
         });
 
-        await test.step('the user is stored in the database', async () => {
+        await test.step('The user is stored in the database', async () => {
             const row = await db.users.findByEmail(user.email);
             expect(row).toMatchObject({ name: user.name });
         });

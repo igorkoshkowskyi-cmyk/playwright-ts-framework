@@ -15,12 +15,20 @@ test.describe('Responsive layout', () => {
         async ({ app }) => {
             const expenses = app.expensesPage;
 
-            await expect(expenses.form).toBeVisible();
-            await expect(expenses.newExpenseToggle).toBeHidden();
-            await expect(expenses.userName).toBeVisible();
-            await expect(expenses.menuToggle).toBeHidden();
-            await expect(expenses.table).toBeVisible();
-            await expect(expenses.cards).toBeHidden();
+            await test.step('The form is on screen without a toggle', async () => {
+                await expect(expenses.form).toBeVisible();
+                await expect(expenses.newExpenseToggle).toBeHidden();
+            });
+
+            await test.step('The account area is on screen without a menu', async () => {
+                await expect(expenses.userName).toBeVisible();
+                await expect(expenses.menuToggle).toBeHidden();
+            });
+
+            await test.step('Expenses are a table', async () => {
+                await expect(expenses.table).toBeVisible();
+                await expect(expenses.cards).toBeHidden();
+            });
         }
     );
 
@@ -30,14 +38,21 @@ test.describe('Responsive layout', () => {
         async ({ app }) => {
             const expenses = app.expensesPage;
 
-            await test.step('the form opens with New expense', async () => {
+            await test.step('The form is hidden at first', async () => {
                 await expect(expenses.form).toBeHidden();
-                await expenses.openForm();
+            });
+
+            await test.step('Open the form with New expense', () => expenses.openForm());
+
+            await test.step('The form is on screen', async () => {
                 await expect(expenses.form).toBeVisible();
             });
 
-            await test.step('the account area and the table are on screen', async () => {
+            await test.step('The account area is on screen', async () => {
                 await expect(expenses.userName).toBeVisible();
+            });
+
+            await test.step('Expenses are a table', async () => {
                 await expect(expenses.table).toBeVisible();
                 await expect(expenses.cards).toBeHidden();
             });
@@ -50,14 +65,18 @@ test.describe('Responsive layout', () => {
         async ({ app, account }) => {
             const expenses = app.expensesPage;
 
-            await test.step('expenses are cards, the account area is hidden', async () => {
+            await test.step('Expenses are cards', async () => {
                 await expect(expenses.cards).toBeVisible();
                 await expect(expenses.table).toBeHidden();
+            });
+
+            await test.step('The account area is hidden', async () => {
                 await expect(expenses.userName).toBeHidden();
             });
 
-            await test.step('the menu shows the account area', async () => {
-                await expenses.openAccountMenu();
+            await test.step('Open the account menu', () => expenses.openAccountMenu());
+
+            await test.step('The menu shows the user name', async () => {
                 await expect(expenses.userName).toHaveText(account.name);
             });
         }

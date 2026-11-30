@@ -12,17 +12,17 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
     }) => {
         const input = buildUser();
 
-        const user = await test.step('register a new user', async () => {
+        const user = await test.step('Register a new user', async () => {
             const created = await anonApi.auth.register(input);
             cleanup.add(() => db.users.deleteByEmail(input.email));
             return created;
         });
 
-        await test.step('the response has the user without the password', () => {
+        await test.step('The response has the user without the password', () => {
             expect(user).toEqual({ id: expect.any(Number), email: input.email, name: input.name });
         });
 
-        await test.step('the database stores only a password hash', async () => {
+        await test.step('The database stores only a password hash', async () => {
             const row = await db.users.findByEmail(input.email);
             expect(row?.id).toBe(user.id);
             expect(row?.password_hash).not.toContain(input.password);

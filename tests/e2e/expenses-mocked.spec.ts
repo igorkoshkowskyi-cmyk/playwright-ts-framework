@@ -17,16 +17,22 @@ test.describe('Expenses: mocked backend', { tag: '@expenses' }, () => {
         await app.expensesPage.openPage();
         const form = buildExpenseForm();
 
-        await test.step('submit the form, the server responds with 500', async () => {
+        await test.step('Submit the form while the server responds with 500', async () => {
             const response = await app.expensesPage.add(form);
             expect(response.status()).toBe(500);
         });
 
-        await test.step('an error is shown and the input is kept', async () => {
+        await test.step('The page shows the save error', async () => {
             await expect(app.expensesPage.error).toHaveText(
                 'Could not save the expense. Try again.'
             );
+        });
+
+        await test.step('The form keeps the entered title', async () => {
             await expect(app.expensesPage.titleInput).toHaveValue(form.title);
+        });
+
+        await test.step('The expense is not added to the list', async () => {
             await expect(app.expensesPage.item(form.title)).toHaveCount(0);
         });
     });
@@ -47,13 +53,16 @@ test.describe('Expenses: mocked backend', { tag: '@expenses' }, () => {
     test('does not call the API when the amount is invalid', async ({ app, apiCalls }) => {
         await app.expensesPage.openPage();
 
-        await test.step('submit the form with a zero amount', async () => {
+        await test.step('Submit the form with a zero amount', async () => {
             await app.expensesPage.fillForm(buildExpenseForm({ amount: '0' }));
             await app.expensesPage.submit.click();
         });
 
-        await test.step('an error is shown and no request is sent', async () => {
+        await test.step('The form asks for an amount greater than 0', async () => {
             await expect(app.expensesPage.error).toHaveText('Enter an amount greater than 0');
+        });
+
+        await test.step('No request is sent to the API', () => {
             expect(apiCalls).not.toContain('POST /api/expenses');
         });
     });

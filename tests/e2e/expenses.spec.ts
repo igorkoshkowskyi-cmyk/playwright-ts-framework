@@ -22,17 +22,16 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
     }) => {
         const form = buildExpenseForm({ amount: '12.50' });
 
-        const response = await test.step('add an expense through the form', async () => {
-            const addResponse = await app.expensesPage.add(form);
-            expect(addResponse.status()).toBe(201);
-            return addResponse;
-        });
+        const { created, request } =
+            await test.step('Add an expense through the form', async () => {
+                const response = await app.expensesPage.add(form);
+                expect(response.status()).toBe(201);
+                const expense = (await response.json()) as Expense;
+                cleanup.add(() => api.expenses.delete(expense.id));
+                return { created: expense, request: response.request() };
+            });
 
-        const created = (await response.json()) as Expense;
-        cleanup.add(() => api.expenses.delete(created.id));
-
-        await test.step('the page sent JSON with the amount in cents', () => {
-            const request = response.request();
+        await test.step('The page sent JSON with the amount in cents', () => {
             expect(request.headers()['content-type']).toContain('application/json');
             expect(request.postDataJSON()).toEqual({
                 title: form.title,
@@ -42,8 +41,11 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
             });
         });
 
-        await test.step('the expense is listed and stored for the current user', async () => {
+        await test.step('The expense appears in the list', async () => {
             await expect(app.expensesPage.item(form.title)).toContainText('12.50');
+        });
+
+        await test.step('The row is stored for the current user', async () => {
             const row = await db.expenses.findById(created.id);
             expect(row).toMatchObject({
                 user_id: currentUser.id,
@@ -55,13 +57,16 @@ test.describe('Expenses', { tag: '@expenses' }, () => {
     });
 
     test('deletes an expense', async ({ app, db, expense }) => {
-        await test.step('delete the expense from the list', async () => {
+        await test.step('Delete the expense from the list', async () => {
             const response = await app.expensesPage.delete(expense.title);
             expect(response.status()).toBe(204);
         });
 
-        await test.step('the expense is gone from the page and the database', async () => {
+        await test.step('The expense disappears from the page', async () => {
             await expect(app.expensesPage.item(expense.title)).toHaveCount(0);
+        });
+
+        await test.step('The row is removed from the database', async () => {
             const row = await db.expenses.findById(expense.id);
             expect(row).toBeUndefined();
         });
