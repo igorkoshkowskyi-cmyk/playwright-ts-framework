@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { defineConfig, devices, type Project, type ReporterDescription } from '@playwright/test';
 import { DEVICES, type Device } from './app/PageFactory';
 import type { DeviceOptions } from './fixtures/app';
+import { reportEnvironment } from './utils/reportEnvironment';
 import { requireEnv } from './utils/requireEnv';
 
 // Local settings live in .env (see .env.example); in CI the workflow sets the same variables.
@@ -28,15 +29,24 @@ function e2eProject(device: Device, profile: Project['use']): Project<DeviceOpti
     };
 }
 
+// the one source of the app address: pages, request contexts and fixtures all use it
+const baseURL = requireEnv('BASE_URL');
+
+// the report names what the run was made with: the app build, Node.js, Playwright and browsers
+const allure: ReporterDescription = [
+    'allure-playwright',
+    { environmentInfo: reportEnvironment(baseURL) },
+];
+
 const reporters: ReporterDescription[] = isCI
     ? [
           ['list'],
           // a failed test becomes an annotation on the workflow run, at its file and line
           ['github'],
           ['blob'],
-          ['allure-playwright'],
+          allure,
       ]
-    : [['list'], ['html', { open: 'never' }], ['allure-playwright']];
+    : [['list'], ['html', { open: 'never' }], allure];
 
 export default defineConfig<DeviceOptions>({
     testDir: './tests',
@@ -49,8 +59,7 @@ export default defineConfig<DeviceOptions>({
     expect: { timeout: 5_000 },
 
     use: {
-        // the one source of the app address: pages, request contexts and fixtures all use it
-        baseURL: requireEnv('BASE_URL'),
+        baseURL,
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',
     },

@@ -68,6 +68,8 @@ jobs:
         # the same variables as .env.example; service containers cannot read job env,
         # so the throwaway CI database values are repeated in the services above
         env:
+            # only named in the report: the service container above is what runs this image
+            APP_IMAGE: ${{ vars.APP_IMAGE }}
             BASE_URL: http://expense-app:3000
             DB_HOST: postgres
             DB_PORT: 5432
