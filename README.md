@@ -356,9 +356,11 @@ responses with `page.route`, so nothing there reaches the database:
    already has Chromium and WebKit, and its tag must match `@playwright/test` in `package.json`.
    A failed test shows up as an annotation on the run, at its file and line (`github` reporter).
 3. **report**: merges the shard blob reports into one HTML report and builds Allure with history.
-   It runs after failed tests too, but not when the tests never started. The Allure report has an
-   environment block that names what the run was made with: the app address and image, Node.js,
-   Playwright and the Chromium and WebKit builds
+   It runs after failed tests too, but not when the tests never started. In the Allure report
+   every Playwright project is an environment (`allurerc.mjs`): the list can be switched between
+   `api`, `e2e-web`, `e2e-tablet` and `e2e-mobile`, and the page of a test compares its result on
+   the three screens. A separate block names what the run was made with: the app address and
+   image, Node.js, Playwright and the Chromium and WebKit builds
    ([`utils/reportEnvironment.ts`](utils/reportEnvironment.ts)).
 4. **pages**: on `main`, publishes the Allure report to GitHub Pages, also when tests failed.
 
