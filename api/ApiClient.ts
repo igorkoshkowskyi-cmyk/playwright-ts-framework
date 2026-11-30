@@ -8,11 +8,13 @@ import { ExpensesApi } from './services/ExpensesApi';
 export class ApiClient {
     readonly auth: AuthApi;
     readonly expenses: ExpensesApi;
+    /** For requests no service has a method for: a path that does not exist, a broken body. */
+    readonly http: HttpClient;
 
     /** With a log, every exchange of every service is recorded there. */
     constructor(request: APIRequestContext, log?: HttpLog) {
-        const http = new HttpClient(request, log);
-        this.auth = new AuthApi(http);
-        this.expenses = new ExpensesApi(http);
+        this.http = new HttpClient(request, log);
+        this.auth = new AuthApi(this.http);
+        this.expenses = new ExpensesApi(this.http);
     }
 }

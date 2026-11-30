@@ -1,7 +1,12 @@
-import { buildUser } from '../../data/builders';
+import { buildUntypedUser, buildUser } from '../../data/builders';
 import { PROTECTED_CALLS } from '../../data/cases/protectedCalls';
 import { INVALID_REGISTRATIONS, VALID_REGISTRATIONS } from '../../data/cases/registration';
-import { EMPTY_CREDENTIALS, WRONG_CREDENTIALS } from '../../data/cases/signIn';
+import {
+    ACCEPTED_CREDENTIALS,
+    API_ONLY_WRONG_CREDENTIALS,
+    EMPTY_CREDENTIALS,
+    WRONG_CREDENTIALS,
+} from '../../data/cases/signIn';
 import { expect, signedInAs, test } from '../../fixtures';
 
 test.describe('Auth API: registration', { tag: '@registration' }, () => {
@@ -31,8 +36,38 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
                 expect(row?.password_hash).not.toContain(input.password);
                 expect(row?.password_hash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
             });
+
+            await test.step('The new user is signed in', async () => {
+                const current = await anonApi.auth.currentUser();
+                expect(current).toEqual(user);
+            });
         }
     );
+
+    test('Registering stores the email in lower case and the name without spaces around it', async ({
+        anonApi,
+        db,
+        cleanup,
+    }) => {
+        const { name, email, password } = buildUser();
+        cleanup.add(() => db.users.deleteByEmail(email));
+
+        const user = await test.step(`Register "  ${name}  " with ${email.toUpperCase()}`, () =>
+            anonApi.auth.register({
+                name: `  ${name}  `,
+                email: `  ${email.toUpperCase()}  `,
+                password,
+            }));
+
+        await test.step('The response has the email in lower case and the trimmed name', () => {
+            expect(user).toEqual({ id: expect.any(Number), email, name });
+        });
+
+        await test.step('The database stores the same values', async () => {
+            const row = await db.users.findByEmail(email);
+            expect(row).toMatchObject({ email, name });
+        });
+    });
 
     test('Registering with an email that is already taken is rejected', async ({
         anonApi,
@@ -45,10 +80,23 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
         );
     });
 
+    test('Registering with a taken email in another case is rejected', async ({
+        anonApi,
+        account,
+    }) => {
+        const sameEmail = account.email.toUpperCase();
+
+        await expect(anonApi.auth.register({ ...account, email: sameEmail })).toFailWithApiError(
+            409,
+            'email_taken',
+            'email'
+        );
+    });
+
     // data-driven: one test per row, each names the field the API must reject
     for (const { name, input, field } of INVALID_REGISTRATIONS) {
         test(`Registering with ${name} is rejected`, async ({ anonApi, db, cleanup }) => {
-            const user = buildUser(input);
+            const user = buildUntypedUser(input);
             // only matters if the API wrongly accepts the input: the user must not stay behind
             cleanup.add(() => db.users.deleteByEmail(user.email));
 
@@ -73,9 +121,44 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
 });
 
 test.describe('Auth API: sign-in', { tag: '@login' }, () => {
+    test(
+        'Signing in returns the user and starts a session',
+        { tag: '@blocking' },
+        async ({ anonApi, account }) => {
+            const user = await test.step(`Sign in as ${account.email}`, () =>
+                anonApi.auth.login(account));
+
+            await test.step('The response has the user without the password', () => {
+                expect(user).toEqual({
+                    id: expect.any(Number),
+                    email: account.email,
+                    name: account.name,
+                });
+            });
+
+            await test.step('The session works: the API returns the same user', async () => {
+                const current = await anonApi.auth.currentUser();
+                expect(current).toEqual(user);
+            });
+        }
+    );
+
+    // data-driven: the email is matched without its case and the spaces around it
+    for (const { name, credentials } of ACCEPTED_CREDENTIALS) {
+        test(`Signing in with ${name} is accepted`, async ({ anonApi, account }) => {
+            const user = await anonApi.auth.login(credentials(account));
+
+            expect(user.email).toBe(account.email);
+        });
+    }
+
     // data-driven: every wrong or empty pair gets the same response, so the API never tells
     // which part was wrong and cannot be used to find registered emails
-    for (const { name, credentials } of [...WRONG_CREDENTIALS, ...EMPTY_CREDENTIALS]) {
+    for (const { name, credentials } of [
+        ...WRONG_CREDENTIALS,
+        ...EMPTY_CREDENTIALS,
+        ...API_ONLY_WRONG_CREDENTIALS,
+    ]) {
         test(`Signing in with ${name} is rejected`, async ({ anonApi, account }) => {
             await expect(anonApi.auth.login(credentials(account))).toFailWithApiError(
                 401,
@@ -83,6 +166,44 @@ test.describe('Auth API: sign-in', { tag: '@login' }, () => {
             );
         });
     }
+});
+
+test.describe('Auth API: sign-out', { tag: '@login' }, () => {
+    // These tests sign in with a context of their own: the session of the worker's account, which
+    // the other tests share, is never ended.
+    test('Signing out ends the session', async ({ anonApi, account }) => {
+        await test.step(`Sign in as ${account.email}`, () => anonApi.auth.login(account));
+
+        await test.step('Sign out', () => anonApi.auth.logout());
+
+        await test.step('The API asks to sign in again', async () => {
+            await expect(anonApi.auth.currentUser()).toFailWithApiError(401, 'unauthorized');
+        });
+    });
+
+    test('Signing out without a session is not an error', async ({ anonApi }) => {
+        await test.step('Sign out', () => anonApi.auth.logout());
+
+        await test.step('The API still asks to sign in', async () => {
+            await expect(anonApi.auth.currentUser()).toFailWithApiError(401, 'unauthorized');
+        });
+    });
+
+    test('A session of a deleted user is rejected', async ({ anonApi, db, cleanup }) => {
+        const user = buildUser();
+
+        await test.step(`Register ${user.email}, which signs the user in`, async () => {
+            await anonApi.auth.register(user);
+            cleanup.add(() => db.users.deleteByEmail(user.email));
+        });
+
+        await test.step('Delete the user from the database', () =>
+            db.users.deleteByEmail(user.email));
+
+        await test.step('The session no longer works', async () => {
+            await expect(anonApi.auth.currentUser()).toFailWithApiError(401, 'unauthorized');
+        });
+    });
 });
 
 test.describe('Auth API: session required', () => {
