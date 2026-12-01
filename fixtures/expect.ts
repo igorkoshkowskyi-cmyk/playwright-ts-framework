@@ -17,9 +17,14 @@ function schemaMismatches(schema: SchemaObject, value: unknown): string | undefi
     return ajv.errorsText(validate.errors, { dataVar: 'value', separator: '\n' });
 }
 
-type Outcome = { failed: false; value: unknown } | { failed: true; error: unknown };
+/** How a call ended: with its value, or with the error it threw. */
+export type Outcome = { failed: false; value: unknown } | { failed: true; error: unknown };
 
-const settle = (call: Promise<unknown>): Promise<Outcome> =>
+/**
+ * Waits for a call that may be rejected and never throws. A test sends such a request in one
+ * step and checks the response in the next one, with toBeApiError.
+ */
+export const outcomeOf = (call: Promise<unknown>): Promise<Outcome> =>
     call.then(
         (value) => ({ failed: false, value }),
         (error: unknown) => ({ failed: true, error })
@@ -84,7 +89,7 @@ export const expect = baseExpect.extend({
         code: string,
         field?: string
     ) {
-        const mismatch = apiErrorMismatch(await settle(received), status, code, field);
+        const mismatch = apiErrorMismatch(await outcomeOf(received), status, code, field);
         const pass = mismatch === undefined;
         const expected = describeError(status, code, field);
         const hint = this.utils.matcherHint('toFailWithApiError', 'call', 'error', {
@@ -95,5 +100,26 @@ export const expect = baseExpect.extend({
                 ? `${hint}\n\nExpected the call not to fail with ${expected}`
                 : `${hint}\n\nExpected: ${expected}\n${mismatch}`;
         return { pass, message, name: 'toFailWithApiError', expected };
+    },
+
+    /**
+     * The same check for a call that has already ended, taken with outcomeOf: the request is one
+     * step of the test and the check of its response is the next.
+     *
+     *     const outcome = await outcomeOf(api.auth.register(user));
+     *     expect(outcome).toBeApiError(400, 'validation', 'email');
+     */
+    toBeApiError(received: Outcome, status: number, code: string, field?: string) {
+        const mismatch = apiErrorMismatch(received, status, code, field);
+        const pass = mismatch === undefined;
+        const expected = describeError(status, code, field);
+        const hint = this.utils.matcherHint('toBeApiError', 'outcome', 'error', {
+            isNot: this.isNot,
+        });
+        const message = () =>
+            pass
+                ? `${hint}\n\nExpected the call not to fail with ${expected}`
+                : `${hint}\n\nExpected: ${expected}\n${mismatch}`;
+        return { pass, message, name: 'toBeApiError', expected };
     },
 });

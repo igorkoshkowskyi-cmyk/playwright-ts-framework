@@ -7,7 +7,7 @@ import {
     EMPTY_CREDENTIALS,
     WRONG_CREDENTIALS,
 } from '../../data/cases/signIn';
-import { expect, signedInAs, test } from '../../fixtures';
+import { expect, fieldsOf, outcomeOf, signedInAs, test } from '../../fixtures';
 
 test.describe('Auth API: registration', { tag: '@registration' }, () => {
     test(
@@ -73,11 +73,12 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
         anonApi,
         account,
     }) => {
-        await expect(anonApi.auth.register(account)).toFailWithApiError(
-            409,
-            'email_taken',
-            'email'
-        );
+        const outcome = await test.step(`Register again with ${account.email}`, () =>
+            outcomeOf(anonApi.auth.register(account)));
+
+        await test.step('The response is 409 email_taken on the field "email"', () => {
+            expect(outcome).toBeApiError(409, 'email_taken', 'email');
+        });
     });
 
     test('Registering with a taken email in another case is rejected', async ({
@@ -86,11 +87,12 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
     }) => {
         const sameEmail = account.email.toUpperCase();
 
-        await expect(anonApi.auth.register({ ...account, email: sameEmail })).toFailWithApiError(
-            409,
-            'email_taken',
-            'email'
-        );
+        const outcome = await test.step(`Register again with ${sameEmail}`, () =>
+            outcomeOf(anonApi.auth.register({ ...account, email: sameEmail })));
+
+        await test.step('The response is 409 email_taken on the field "email"', () => {
+            expect(outcome).toBeApiError(409, 'email_taken', 'email');
+        });
     });
 
     // data-driven: one test per row, each names the field the API must reject
@@ -100,10 +102,17 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
             // only matters if the API wrongly accepts the input: the user must not stay behind
             cleanup.add(() => db.users.deleteByEmail(user.email));
 
-            await expect(anonApi.auth.register(user)).toFailWithApiError(400, 'validation', field);
+            const outcome = await test.step(`Register with ${fieldsOf(input)}`, () =>
+                outcomeOf(anonApi.auth.register(user)));
 
-            const row = await db.users.findByEmail(user.email);
-            expect(row).toBeUndefined();
+            await test.step(`The response is 400 validation on the field "${field}"`, () => {
+                expect(outcome).toBeApiError(400, 'validation', field);
+            });
+
+            await test.step('No user is stored under that email', async () => {
+                const row = await db.users.findByEmail(user.email);
+                expect(row).toBeUndefined();
+            });
         });
     }
 
@@ -113,9 +122,16 @@ test.describe('Auth API: registration', { tag: '@registration' }, () => {
             const user = buildUser(input);
             cleanup.add(() => db.users.deleteByEmail(user.email));
 
-            const created = await anonApi.auth.register(user);
+            const created = await test.step(`Register with ${fieldsOf(input)}`, () =>
+                anonApi.auth.register(user));
 
-            expect(created).toEqual({ id: expect.any(Number), email: user.email, name: user.name });
+            await test.step('The response has the user as it was sent, without the password', () => {
+                expect(created).toEqual({
+                    id: expect.any(Number),
+                    email: user.email,
+                    name: user.name,
+                });
+            });
         });
     }
 });
@@ -146,9 +162,14 @@ test.describe('Auth API: sign-in', { tag: '@login' }, () => {
     // data-driven: the email is matched without its case and the spaces around it
     for (const { name, credentials } of ACCEPTED_CREDENTIALS) {
         test(`Signing in with ${name} is accepted`, async ({ anonApi, account }) => {
-            const user = await anonApi.auth.login(credentials(account));
+            const { email, password } = credentials(account);
 
-            expect(user.email).toBe(account.email);
+            const user = await test.step(`Sign in with the email "${email}"`, () =>
+                anonApi.auth.login({ email, password }));
+
+            await test.step(`The response has the user of ${account.email}`, () => {
+                expect(user.email).toBe(account.email);
+            });
         });
     }
 
@@ -160,10 +181,14 @@ test.describe('Auth API: sign-in', { tag: '@login' }, () => {
         ...API_ONLY_WRONG_CREDENTIALS,
     ]) {
         test(`Signing in with ${name} is rejected`, async ({ anonApi, account }) => {
-            await expect(anonApi.auth.login(credentials(account))).toFailWithApiError(
-                401,
-                'invalid_credentials'
-            );
+            const sent = credentials(account);
+
+            const outcome = await test.step(`Sign in with ${fieldsOf(sent)}`, () =>
+                outcomeOf(anonApi.auth.login(sent)));
+
+            await test.step('The response is 401 invalid_credentials', () => {
+                expect(outcome).toBeApiError(401, 'invalid_credentials');
+            });
         });
     }
 });
@@ -218,8 +243,11 @@ test.describe('Auth API: session required', () => {
             async ({ anonApi, api, expense, currentUser }) => {
                 await signedInAs(currentUser);
 
-                await test.step('The call without a session is rejected with 401', async () => {
-                    await expect(call(anonApi, expense)).toFailWithApiError(401, 'unauthorized');
+                const outcome = await test.step(`Call ${endpoint} without a session`, () =>
+                    outcomeOf(call(anonApi, expense)));
+
+                await test.step('The response is 401 unauthorized', () => {
+                    expect(outcome).toBeApiError(401, 'unauthorized');
                 });
 
                 // a rejected call must not have changed or deleted anything on the way

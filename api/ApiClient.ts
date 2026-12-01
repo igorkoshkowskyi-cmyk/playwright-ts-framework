@@ -8,7 +8,10 @@ import { ExpensesApi } from './services/ExpensesApi';
 export class ApiClient {
     readonly auth: AuthApi;
     readonly expenses: ExpensesApi;
-    /** For requests no service has a method for: a path that does not exist, a broken body. */
+    /**
+     * For what no service method gives: a path that does not exist, a broken body, and the status
+     * of a response.
+     */
     readonly http: HttpClient;
 
     /** With a log, every exchange of every service is recorded there. */

@@ -30,9 +30,20 @@ export class ApiError extends Error {
     }
 }
 
+/** A response as it came: the status and the parsed body, whatever the status is. */
+export interface HttpResponse<T> {
+    status: number;
+    statusText: string;
+    /** True for a 2xx status. */
+    ok: boolean;
+    /** What the caller expects on success; an error response has the error body here instead. */
+    body: T;
+}
+
 /**
- * The one place that sends a request: returns the parsed body of a 2xx response, or throws
- * ApiError. With a log, every exchange is recorded there, so a failed test can show them.
+ * The one place that sends a request. The methods named after HTTP methods return the parsed body
+ * of a 2xx response or throw ApiError; fetch returns any response as it came. With a log, every
+ * exchange is recorded there, so a failed test can show them.
  */
 export class HttpClient {
     constructor(
@@ -63,12 +74,16 @@ export class HttpClient {
         });
     }
 
-    private async send<T>(
+    /**
+     * The response whatever its status, never an ApiError: for tests of the status itself, such
+     * as the contract checks, which must tell a 201 from a 200.
+     */
+    async fetch<T>(
         method: HttpMethod,
         path: string,
         data?: unknown,
         headers?: Record<string, string>
-    ): Promise<T> {
+    ): Promise<HttpResponse<T>> {
         const response = await this.request.fetch(path, {
             method,
             data,
@@ -86,10 +101,20 @@ export class HttpClient {
             status,
             responseBody: body,
         });
-        if (!response.ok()) {
-            throw new ApiError(status, body, response.statusText());
+        return { status, statusText: response.statusText(), ok: response.ok(), body: body as T };
+    }
+
+    private async send<T>(
+        method: HttpMethod,
+        path: string,
+        data?: unknown,
+        headers?: Record<string, string>
+    ): Promise<T> {
+        const { status, statusText, ok, body } = await this.fetch<T>(method, path, data, headers);
+        if (!ok) {
+            throw new ApiError(status, body, statusText);
         }
-        return body as T;
+        return body;
     }
 }
 
