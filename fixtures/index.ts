@@ -5,8 +5,14 @@ import { test as appTest } from './app';
 /** The one test object every spec imports: accounts, API, DB, cleanup and page objects. */
 export const test = mergeTests(apiTest, appTest);
 
-/** Playwright's expect with the custom matchers toMatchSchema and toFailWithApiError. */
-export { expect } from './expect';
+/**
+ * Playwright's expect with the custom matchers toMatchSchema, toFailWithApiError and
+ * toBeApiError; outcomeOf takes the outcome of a call for the last one.
+ */
+export { expect, outcomeOf } from './expect';
 
-/** The first step of a test that runs with the worker's session: names the account. */
-export { signedInAs } from './steps';
+/**
+ * For step titles: signedInAs is the first step of a test that runs with the worker's session,
+ * fieldsOf turns the values of a data-driven row into text.
+ */
+export { fieldsOf, signedInAs } from './steps';

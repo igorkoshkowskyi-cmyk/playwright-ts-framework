@@ -1,7 +1,7 @@
 import { defineConfig } from 'allure';
 
 // The number of tests in a full run: every project, both shards. Raise it when tests are added.
-const FULL_RUN_TESTS = 178;
+const FULL_RUN_TESTS = 180;
 
 // The tests a release cannot go without: signing in, registering and adding an expense, each
 // through the page on three screens and through the API. Specs mark them with the @blocking tag,

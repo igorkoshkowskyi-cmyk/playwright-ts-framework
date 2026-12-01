@@ -2,7 +2,7 @@ import { buildExpense, buildUntypedExpense, buildUser, unique } from '../../data
 import { MISSING_EXPENSE_IDS, withId } from '../../data/cases/expenseIds';
 import { INVALID_EXPENSES, TITLE_WITH_MARKUP, VALID_EXPENSES } from '../../data/cases/expenses';
 import { EXPENSE_BY_ID_CALLS } from '../../data/cases/protectedCalls';
-import { expect, signedInAs, test } from '../../fixtures';
+import { expect, fieldsOf, outcomeOf, signedInAs, test } from '../../fixtures';
 
 test.describe('Expenses API', { tag: '@expenses' }, () => {
     test(
@@ -45,9 +45,12 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
     test('Getting an expense by id returns it', async ({ api, expense, currentUser }) => {
         await signedInAs(currentUser);
 
-        const found = await api.expenses.getById(expense.id);
+        const found = await test.step(`Get "${expense.title}" by its id`, () =>
+            api.expenses.getById(expense.id));
 
-        expect(found).toEqual(expense);
+        await test.step('The response is the expense as it was created', () => {
+            expect(found).toEqual(expense);
+        });
     });
 
     test('Updating an expense replaces the stored values', async ({
@@ -101,8 +104,11 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
 
         await test.step(`Delete "${expense.title}"`, () => api.expenses.delete(expense.id));
 
-        await test.step('The second delete is rejected with 404', async () => {
-            await expect(api.expenses.delete(expense.id)).toFailWithApiError(404, 'not_found');
+        const outcome = await test.step('Delete it again', () =>
+            outcomeOf(api.expenses.delete(expense.id)));
+
+        await test.step('The response is 404 not_found', () => {
+            expect(outcome).toBeApiError(404, 'not_found');
         });
     });
 
@@ -195,10 +201,15 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
 
         const title = unique('Lunch');
 
-        const created = await api.expenses.create(buildExpense({ title: `  ${title}  ` }));
-        cleanup.add(() => api.expenses.delete(created.id));
+        const created = await test.step(`Create an expense titled "  ${title}  "`, async () => {
+            const expense = await api.expenses.create(buildExpense({ title: `  ${title}  ` }));
+            cleanup.add(() => api.expenses.delete(expense.id));
+            return expense;
+        });
 
-        expect(created.title).toBe(title);
+        await test.step(`The response has the title "${title}"`, () => {
+            expect(created.title).toBe(title);
+        });
     });
 
     test('Creating an expense keeps markup and SQL in the title as plain text', async ({
@@ -239,13 +250,19 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
 
             const expense = buildExpense(input);
 
-            const created = await api.expenses.create(expense);
-            cleanup.add(() => api.expenses.delete(created.id));
+            const created =
+                await test.step(`Create an expense with ${fieldsOf(input)}`, async () => {
+                    const stored = await api.expenses.create(expense);
+                    cleanup.add(() => api.expenses.delete(stored.id));
+                    return stored;
+                });
 
-            expect(created).toEqual({
-                ...expense,
-                id: expect.any(Number),
-                createdAt: expect.any(String),
+            await test.step('The response has the input, an id and a creation time', () => {
+                expect(created).toEqual({
+                    ...expense,
+                    id: expect.any(Number),
+                    createdAt: expect.any(String),
+                });
             });
         });
     }
@@ -258,12 +275,11 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
 
             const before = await api.expenses.list();
 
-            await test.step('The request is rejected on its field', async () => {
-                await expect(api.expenses.create(buildUntypedExpense(input))).toFailWithApiError(
-                    400,
-                    'validation',
-                    field
-                );
+            const outcome = await test.step(`Create an expense with ${fieldsOf(input)}`, () =>
+                outcomeOf(api.expenses.create(buildUntypedExpense(input))));
+
+            await test.step(`The response is 400 validation on the field "${field}"`, () => {
+                expect(outcome).toBeApiError(400, 'validation', field);
             });
 
             await test.step('No expense is added', async () => {
@@ -282,10 +298,12 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
         }) => {
             await signedInAs(currentUser);
 
-            await test.step('The request is rejected on its field', async () => {
-                await expect(
-                    api.expenses.update(expense.id, buildUntypedExpense(input))
-                ).toFailWithApiError(400, 'validation', field);
+            const outcome =
+                await test.step(`Update "${expense.title}" with ${fieldsOf(input)}`, () =>
+                    outcomeOf(api.expenses.update(expense.id, buildUntypedExpense(input))));
+
+            await test.step(`The response is 400 validation on the field "${field}"`, () => {
+                expect(outcome).toBeApiError(400, 'validation', field);
             });
 
             await test.step('The expense stays as it was', async () => {
@@ -305,7 +323,12 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
             }) => {
                 await signedInAs(currentUser);
 
-                await expect(call(api, withId(expense, id))).toFailWithApiError(404, 'not_found');
+                const outcome = await test.step(`Call ${endpoint} with the id ${id}`, () =>
+                    outcomeOf(call(api, withId(expense, id))));
+
+                await test.step('The response is 404 not_found', () => {
+                    expect(outcome).toBeApiError(404, 'not_found');
+                });
             });
         }
     }
@@ -331,8 +354,12 @@ test.describe('Expenses API', { tag: '@expenses' }, () => {
                 cleanup.add(() => db.users.deleteByEmail(stranger.email));
             });
 
-            await test.step('The call is rejected with 404', async () => {
-                await expect(call(anonApi, expense)).toFailWithApiError(404, 'not_found');
+            const outcome =
+                await test.step(`Call ${endpoint} as that user for "${expense.title}"`, () =>
+                    outcomeOf(call(anonApi, expense)));
+
+            await test.step('The response is 404 not_found', () => {
+                expect(outcome).toBeApiError(404, 'not_found');
             });
 
             await test.step('The expense stays as it was', async () => {
@@ -348,21 +375,28 @@ test.describe('Expenses API: requests it cannot serve', { tag: '@expenses' }, ()
     test('A path that does not exist responds with 404', async ({ api, expense, currentUser }) => {
         await signedInAs(currentUser);
 
-        await expect(api.http.get(`/api/expenses/${expense.id}/attachments`)).toFailWithApiError(
-            404,
-            'not_found'
-        );
+        const path = `/api/expenses/${expense.id}/attachments`;
+
+        const outcome = await test.step(`Send GET ${path}`, () => outcomeOf(api.http.get(path)));
+
+        await test.step('The response is 404 not_found', () => {
+            expect(outcome).toBeApiError(404, 'not_found');
+        });
     });
 
     test('A body that is not JSON is rejected', async ({ api, currentUser }) => {
         await signedInAs(currentUser);
 
+        // cut off in the middle of the object
+        const body = '{"title": "Lunch",';
+
         const before = await api.expenses.list();
 
-        await test.step('The request is rejected as a validation error', async () => {
-            await expect(
-                api.http.postText('/api/expenses', '{"title": "Lunch",')
-            ).toFailWithApiError(400, 'validation');
+        const outcome = await test.step(`Send POST /api/expenses with the body ${body}`, () =>
+            outcomeOf(api.http.postText('/api/expenses', body)));
+
+        await test.step('The response is 400 validation', () => {
+            expect(outcome).toBeApiError(400, 'validation');
         });
 
         await test.step('No expense is added', async () => {

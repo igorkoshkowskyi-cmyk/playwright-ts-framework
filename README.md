@@ -10,9 +10,9 @@ API and end-to-end tests for a small expense tracker, written the way a producti
 typed API layer, page objects, fixtures, database checks, network mocks, per-worker test accounts,
 sharded CI with merged reports, and k6 load tests with thresholds.
 
-**178 tests**: 129 through the API, 16 in the browser on each of three screen sizes, and the setup
+**180 tests**: 131 through the API, 16 in the browser on each of three screen sizes, and the setup
 that registers the accounts. CI runs them in two shards in under three minutes. Each shard runs
-the setup for itself, so the CI report counts 179.
+the setup for itself, so the CI report counts 181.
 
 This repository holds only the tests. The app under test is a separate project,
 [`expense-tracker-app`](https://github.com/igorkoshkowskyi-cmyk/expense-tracker-app)
@@ -37,8 +37,8 @@ Docker Compose locally and service containers in CI start that image next to a f
 | Data-driven tests                          | [`data/cases/`](data/cases/)                                                                                                        | a table of cases, one test per row, so the report names the exact case that failed                                 |
 | Command: an undo stack for teardown        | `cleanup` in [`fixtures/api.ts`](fixtures/api.ts)                                                                                   | each created entity registers its undo step; the steps run in reverse order, and a failed one is never fatal       |
 | Test doubles: stub and spy                 | `page.route` in [`expenses-mocked.spec.ts`](tests/e2e/expenses-mocked.spec.ts), `apiCalls`                                          | responses the real backend cannot easily give; proof that a request was or was not sent                            |
-| Custom matchers                            | [`fixtures/expect.ts`](fixtures/expect.ts)                                                                                          | domain assertions: `toMatchSchema`, `toFailWithApiError`                                                           |
-| Contract checks with JSON Schema           | [`api/schemas/`](api/schemas/), [`contract.api.spec.ts`](tests/api/contract.api.spec.ts)                                            | every response is held to its schema, and each schema is tied to its TypeScript type                               |
+| Custom matchers                            | [`fixtures/expect.ts`](fixtures/expect.ts)                                                                                          | domain assertions: `toMatchSchema`, `toBeApiError`, `toFailWithApiError`                                           |
+| Contract checks with JSON Schema           | [`api/schemas/`](api/schemas/), [`contract.api.spec.ts`](tests/api/contract.api.spec.ts)                                            | every endpoint is held to its exact status and its schema, and each schema is tied to its TypeScript type          |
 | Sharded CI with merged reports             | [`tests.yml`](.github/workflows/tests.yml)                                                                                          | two shards, each with its own app and database; one HTML and one Allure report, published to GitHub Pages          |
 | Load tests                                 | [`perf/auth.ts`](perf/auth.ts), [`perf.yml`](.github/workflows/perf.yml)                                                            | k6 on sign-up and sign-in with thresholds that fail the job; results land in the same Allure report                |
 
@@ -139,7 +139,8 @@ tests/
   auth.setup.ts  setup project: registers the accounts and saves their sessions
   api/           API specs
   e2e/           browser specs
-utils/           requireEnv for the environment settings, money formatting
+utils/           requireEnv for the environment settings, money formatting, the HTTP log of a
+                 test and what is hidden in reports
 ```
 
 ## How it works
@@ -237,28 +238,49 @@ loop that applies it switches the rule off for that one line.
 
 Tests never build URLs or parse JSON. `ApiClient` exposes typed services, `BaseApiService` gives
 CRUD for a REST resource, and `HttpClient` is the one place that sends a request: it returns the
-typed body or throws `ApiError` with `status`, `code`, `field` and the raw error body. The few
-requests no service has a method for, a path that does not exist or a body that is not JSON, go
-through `api.http`.
+typed body or throws `ApiError` with `status`, `code`, `field` and the raw error body. What no
+service has a method for goes through `api.http`: a path that does not exist, a body that is not
+JSON, and `api.http.fetch`, which returns the status with the body and never throws. The contract
+checks use it, because a service accepts any 2xx status and they must tell a 201 from a 200.
 
 ### API coverage
 
 Every endpoint of the app, and what is checked for each:
 
-| Endpoint                   | Works as it should                            | Wrong input                                    | No session | Another user | Response shape |
-| -------------------------- | --------------------------------------------- | ---------------------------------------------- | ---------- | ------------ | -------------- |
-| `POST /api/auth/register`  | creates the user, signs in, stores a hash     | 14 rows on 3 fields, a taken email in any case | open       | n/a          | yes            |
-| `POST /api/auth/login`     | returns the user, starts a session            | 10 wrong, empty and mistyped pairs             | open       | n/a          | yes            |
-| `POST /api/auth/logout`    | ends the session, safe without one            | n/a                                            | open       | n/a          | n/a            |
-| `GET /api/me`              | the signed-in user, not a deleted one         | n/a                                            | 401        | n/a          | yes            |
-| `GET /api/expenses`        | newest first, the total, empty for a new user | n/a                                            | 401        | not listed   | yes            |
-| `POST /api/expenses`       | stores the expense, 11 allowed boundaries     | 19 rows on 4 fields, a body that is not JSON   | 401        | n/a          | yes            |
-| `GET /api/expenses/:id`    | returns the expense                           | 5 ids that no expense has                      | 401        | 404          | yes            |
-| `PUT /api/expenses/:id`    | replaces the values                           | the same 19 rows, the same 5 ids               | 401        | 404          | yes            |
-| `DELETE /api/expenses/:id` | removes it, 404 the second time               | the same 5 ids                                 | 401        | 404          | n/a            |
+| Endpoint                   | Works as it should                            | Wrong input                                    | No session | Another user | Status and body   |
+| -------------------------- | --------------------------------------------- | ---------------------------------------------- | ---------- | ------------ | ----------------- |
+| `POST /api/auth/register`  | creates the user, signs in, stores a hash     | 14 rows on 3 fields, a taken email in any case | open       | n/a          | 201, user         |
+| `POST /api/auth/login`     | returns the user, starts a session            | 10 wrong, empty and mistyped pairs             | open       | n/a          | 200, user         |
+| `POST /api/auth/logout`    | ends the session, safe without one            | n/a                                            | open       | n/a          | 204, no body      |
+| `GET /api/me`              | the signed-in user, not a deleted one         | n/a                                            | 401        | n/a          | 200, user         |
+| `GET /api/expenses`        | newest first, the total, empty for a new user | n/a                                            | 401        | not listed   | 200, expense list |
+| `POST /api/expenses`       | stores the expense, 11 allowed boundaries     | 19 rows on 4 fields, a body that is not JSON   | 401        | n/a          | 201, expense      |
+| `GET /api/expenses/:id`    | returns the expense                           | 5 ids that no expense has                      | 401        | 404          | 200, expense      |
+| `PUT /api/expenses/:id`    | replaces the values                           | the same 19 rows, the same 5 ids               | 401        | 404          | 200, expense      |
+| `DELETE /api/expenses/:id` | removes it, 404 the second time               | the same 5 ids                                 | 401        | 404          | 204, no body      |
 
-"Open" means the endpoint needs no session, and sign-out and delete return no body to check. A rejected request is also checked for what it left
-behind: no user, no new expense, the existing expense as it was.
+"Open" means the endpoint needs no session. The last column is the contract check of the
+endpoint: the exact status of a successful response and the schema its body must match. A
+rejected request is also checked for what it left behind: no user, no new expense, the existing
+expense as it was.
+
+### Steps in the report
+
+Every API test is a flat list of steps, so the report says what was sent and what came back
+without opening the code. A request is one step and names its data; each check is the next step
+and makes one claim:
+
+```
+Creating an expense with an empty title is rejected
+    Signed in as worker2@example.test
+    Create an expense with title ""
+    The response is 400 validation on the field "title"
+    No expense is added
+```
+
+In a data-driven test the request step is built from the values of the row (`fieldsOf` in
+[`fixtures/steps.ts`](fixtures/steps.ts)): a field left out reads `no title`, a long text is cut
+and its length named, and a password is never shown.
 
 ### What a failed test shows
 
@@ -286,23 +308,35 @@ expense, the list and the common error body. Each schema is typed with ajv's `JS
 TypeScript type: a field added to one and not the other fails to compile. `additionalProperties:
 false` makes an unexpected field fail, so a leaked password hash would be caught.
 
-`fixtures/expect.ts` extends Playwright's `expect` with two matchers, and specs get that `expect`
-from `fixtures/index.ts`:
+`fixtures/expect.ts` extends Playwright's `expect` with three matchers, and specs get that
+`expect` from `fixtures/index.ts`:
 
 ```ts
 expect(expense).toMatchSchema(expenseSchema);
-await expect(api.auth.register(user)).toFailWithApiError(400, 'validation', 'email');
+
+const outcome = await test.step('Register with email "not-an-email"', () =>
+    outcomeOf(api.auth.register(user)));
+await test.step('The response is 400 validation on the field "email"', () => {
+    expect(outcome).toBeApiError(400, 'validation', 'email');
+});
+
+await expect(api.expenses.getById(expense.id)).toFailWithApiError(404, 'not_found');
 ```
 
 - `toMatchSchema` validates with ajv and lists every mismatch, such as
   `value/amountCents must be integer`.
-- `toFailWithApiError` awaits the call and checks the status, the error code and, when given, the
-  invalid field. It also checks the error body against the error schema, so every negative test
+- `toBeApiError` checks the status, the error code and, when given, the invalid field of a
+  rejected call. It also checks the error body against the error schema, so every negative test
   checks the error contract along the way. It says what happened instead: another error, a
-  successful call, or a broken error body. ESLint makes sure it is awaited
-  (`customMatchers` of `playwright/missing-playwright-await`).
+  successful call, or a broken error body. It takes the outcome of the call from `outcomeOf`,
+  which waits for the call and never throws: that is what lets the request be one step of the
+  test and the check of its response the next.
+- `toFailWithApiError` is the same check in one line, for a call that is itself the check, such
+  as reading an expense after it was deleted. ESLint makes sure it is awaited (`customMatchers`
+  of `playwright/missing-playwright-await`).
 
-`tests/api/contract.api.spec.ts` holds one contract check per endpoint.
+`tests/api/contract.api.spec.ts` holds one contract check per endpoint: the exact status of a
+successful response, 200, 201 or 204, and the schema of its body or the absence of one.
 
 ### Data-driven tests
 

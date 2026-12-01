@@ -20,7 +20,7 @@ export abstract class BaseApiService<TInput, TEntity extends { id: number }> {
     }
 
     async delete(id: number) {
-        // 204 No Content: only the status matters, the client throws ApiError on anything else
+        // 204 No Content: there is no body to return
         await this.http.delete(`${this.basePath}/${id}`);
     }
 }

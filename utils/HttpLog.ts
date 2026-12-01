@@ -1,3 +1,5 @@
+import { HIDDEN, isSecret } from './secrets';
+
 // The HTTP exchanges of one test, from its API clients and from the page. The httpLog fixture
 // attaches them to the report when the test fails, so the cause is readable without a rerun.
 
@@ -11,8 +13,6 @@ export interface HttpExchange {
     responseBody?: unknown;
 }
 
-const HIDDEN = '***';
-
 /** A copy with every password replaced: the log goes into a report that is published. */
 function withoutSecrets(value: unknown): unknown {
     if (Array.isArray(value)) {
@@ -22,7 +22,7 @@ function withoutSecrets(value: unknown): unknown {
         return Object.fromEntries(
             Object.entries(value).map(([key, item]) => [
                 key,
-                /password/i.test(key) ? HIDDEN : withoutSecrets(item),
+                isSecret(key) ? HIDDEN : withoutSecrets(item),
             ])
         );
     }
